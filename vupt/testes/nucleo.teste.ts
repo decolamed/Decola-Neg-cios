@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import * as N from '../src/nucleo';
 import { exemplo } from '../src/exemplo';
 import { qr } from '../src/qr';
+import * as Mapa from '../src/cidade/mapa';
 const T0 = new Date(2026, 11, 28, 12, 0, 0).getTime(), M = N.MIN;
 let n = 0; const teste = (nome: string, f: () => void) => { try { f(); n++; } catch (e) { console.error('FALHOU:', nome); throw e; } };
 const base = () => { const s = exemplo(T0); s.faturas = []; s.pedidos = []; s.vendas = []; s.avisos = []; return s; };
@@ -53,5 +54,12 @@ teste('corrida pelo WhatsApp: mensagem completa, sem código, e o cliente pode c
   for (const x of [l.nome, l.endereco, p.endereco!, p.nome, p.fone, '#' + p.num, p.itens[0].nome, 'google.com/maps', 'ENTREGUE']) assert.ok(m.includes(x), x); assert.ok(!m.includes(p.codigo)); p.geo = '-10.5,-40.3'; assert.ok(N.textoCorrida(s, p.id).includes('-10.5%2C-40.3'));
   N.mandouCorrida(s, p.id, T0); assert.equal(p.corrida!.enviada, T0); N.soltaCorrida(s, p.id, T0); assert.equal(p.corrida!.enviada, undefined); N.aceitaCorrida(s, p.id, 'ent2', T0, true); N.pagouFrete(s, p.id, T0); N.recebeuFrete(s, p.id, true, T0); N.pronto(s, p.id, T0); assert.throws(() => N.recebi(s, p.id, T0)); N.saiu(s, p.id, T0);
   N.relogio(s, T0 + 3 * N.HORA); assert.ok(p.cobrou); N.recebi(s, p.id, T0 + 3 * N.HORA); assert.equal(p.status, 'concluido');
+});
+teste('mapa real: rota só por ruas, casas fora da pista e lojas de exemplo na beira da rua', () => {
+  const [x, z] = Mapa.paraXZ('-10.507701,-40.319584'), g = Mapa.paraGeo(x, z).split(',').map(Number); assert.ok(Math.abs(g[0] + 10.507701) < 1e-5 && Math.abs(g[1] + 40.319584) < 1e-5);
+  const r = Mapa.rota(x, z, -700, -1200); assert.ok(r.length > 5); for (let i = 1; i < r.length; i++) { const m = Mapa.perto((r[i][0] + r[i - 1][0]) / 2, (r[i][1] + r[i - 1][1]) / 2)!; assert.ok(m.d < 0); }
+  const c = Mapa.casas([[x, z, 8.4]]); assert.ok(c.length / 4 > 5000); for (let i = 0; i < c.length; i += 40) assert.ok(Mapa.perto(c[i], c[i + 1])!.d > .9);
+  assert.equal(Mapa.achaRua('R. Meireles, 40')?.n, 'Rua Meireles'); assert.ok(Mapa.procura('benjamin').length >= 1);
+  const s = exemplo(T0); for (const l of s.lojas) { assert.ok(l.geo, l.id); const p = Mapa.paraXZ(l.geo!); assert.ok(Mapa.dentro(...p) && Mapa.perto(...p)!.d < 16, l.id); }
 });
 console.log(n + ' testes passaram');

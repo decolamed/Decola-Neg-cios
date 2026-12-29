@@ -1,12 +1,14 @@
 /** Guarda o estado no aparelho e avisa as telas. Outra aba aberta recebe na hora. */
 import { useSyncExternalStore, useEffect, useState } from 'react';
 import { type Estado, type Membro, type Loja, relogio, Erro, pode, DIA } from './nucleo';
-import { exemplo } from './exemplo';
+import { exemplo, PONTOS } from './exemplo';
 const CH = 'vupt-demo-4';
 let mem: Estado; const ouvintes = new Set<() => void>();
 const ler = (): Estado | null => { try { const t = localStorage.getItem(CH); return t ? JSON.parse(t) : null; } catch { return null; } };
 const gravar = () => { try { localStorage.setItem(CH, JSON.stringify(mem)); } catch { recado('Este aparelho está sem espaço. As últimas mudanças somem ao fechar.', true); } };
 mem = ler() || exemplo(Date.now());
+// quem já testava antes do mapa real ganha o ponto das lojas de exemplo
+mem.lojas.forEach(l => { if (l.geo === undefined && PONTOS[l.id]) l.geo = PONTOS[l.id]; });
 // cada aba lembra o próprio perfil, para testar cliente e loja lado a lado
 try { const e = sessionStorage.getItem('vupt-eu'); if (e !== null) mem.eu = e || null; } catch { /* sem armazenamento */ }
 const lembraEu = () => { try { sessionStorage.setItem('vupt-eu', mem.eu || ''); } catch { /* sem armazenamento */ } };

@@ -18,8 +18,8 @@ export interface Item { pid: string; nome: string; arte: string; foto?: string; 
 export interface Reclamacao { motivo: string; texto: string; valor: number; em: number; status: 'aberta' | 'resolvida'; resposta?: string; decisao?: string; devolvido?: number; responsavel?: string }
 /** Quem recebeu o Pix devolve por fora; o app só acompanha. */
 export interface Devolucao { valor: number; motivo: string; quem: 'Loja' | 'Entregador'; em: number; status: 'pendente' | 'feita' | 'confirmada'; feitaEm?: number; naoCaiu?: boolean }
-export interface Corrida { st: 'pedida' | 'aceita' | 'paga' | 'recebida'; em: number; recusas: string[]; naoCaiu?: boolean }
-export interface Pedido { id: string; num: number; loja: string; uid: string; nome: string; fone: string; itens: Item[]; produtos: number; desconto: number; cupom?: string; frete: number; total: number; modo: Modo; endereco?: string; ref?: string; lugar?: string; status: Status; t: Partial<Record<Status, number>>; prazo: number; codigo: string; naoAchou?: number; lembrou?: boolean; insistiu?: boolean; corrida?: Corrida; devolucao?: Devolucao; fatura?: string; motivo?: string; entregador?: string; reclamacao?: Reclamacao; nota?: number; comentario?: string; respostaLoja?: string; peloLink?: boolean }
+export interface Corrida { st: 'pedida' | 'aceita' | 'paga' | 'recebida'; em: number; recusas: string[]; naoCaiu?: boolean; coord?: boolean; enviada?: number }
+export interface Pedido { id: string; num: number; loja: string; uid: string; nome: string; fone: string; itens: Item[]; produtos: number; desconto: number; cupom?: string; frete: number; total: number; modo: Modo; endereco?: string; ref?: string; lugar?: string; geo?: string; cobrou?: boolean; status: Status; t: Partial<Record<Status, number>>; prazo: number; codigo: string; naoAchou?: number; lembrou?: boolean; insistiu?: boolean; corrida?: Corrida; devolucao?: Devolucao; fatura?: string; motivo?: string; entregador?: string; reclamacao?: Reclamacao; nota?: number; comentario?: string; respostaLoja?: string; peloLink?: boolean }
 export interface Venda { id: string; num: number; loja: string; itens: Item[]; bruto: number; desconto: number; total: number; pag: string; por: string; cliente?: string; em: number; cancel?: { motivo: string; por: string; status: 'pedido' | 'aprovado' | 'negado' } }
 /** Cobrança mensal do plano. `base` são as vendas contabilizadas do período. */
 export interface Fatura { id: string; loja: string; plano: Plano; de: number; ate: number; base: number; pct: number; credito: number; valor: number; vence: number; status: 'aberta' | 'paga' | 'recusada' | 'isenta'; pedidos: number; pagaEm?: number; como?: string }
@@ -28,11 +28,13 @@ export type Forma = 'cartao' | 'pixauto';
 /** Página própria. O modelo dá a montagem; tudo aqui a loja pode trocar. */
 export type Modelo = 'cardapio' | 'monte' | 'moda' | 'mercado' | 'loja';
 export interface Pagina { modelo: Modelo; cor: string; botao: string; fundo: string; letra: string; forma: 'reto' | 'suave' | 'redondo'; frase: string; sub: string; acao: string; faixa: string; sobre: string; insta: string; secoes: string[]; catArte: Record<string, string>; fotoSobre?: string; banner2?: string; banner2t: string }
+/** Texto escrito em cima da foto. Posição e tamanho em % da largura e da altura, para ficar igual em qualquer tela. */
+export interface TextoV { x: number; y: number; tam: number; cor: string; faixa: boolean; letra: string }
 /** Publicação que fica 24 horas no ar. O preço nunca é digitado: vem do produto marcado. */
-export interface Vitrine { id: string; loja: string; foto?: string; arte?: string; fundo: string; texto: string; pid?: string; em: number; vistas: number; toques: number; denuncia?: string }
+export interface Vitrine { id: string; loja: string; foto?: string; arte?: string; fundo: string; texto: string; tx?: TextoV; pid?: string; em: number; vistas: number; toques: number; denuncia?: string }
 export interface Loja { id: string; nome: string; cat: string; arte: string; c1: string; c2: string; dono: string; status: 'ativa' | 'pausada'; aberta: boolean; fechadaAte: number; bloqueada: boolean; ignorados: number[]; motivoBloqueio?: string; apelo?: string; logo?: string; capaFoto?: string; endereco: string; fone: string; sobre: string; pix: string; titular: string; doc: string; horario: { abre: string; fecha: string; on: boolean }[]; entrega: { vupt: boolean; propria: boolean; retirada: boolean; preco: number; minimo: number; previsao: string }; link: Pagina; m3: { m: string; c1: string; c2: string; w: string; g: string; nome: string }; desde: number; gratisAte: number; plano: Plano; planoNovo?: Plano; cobranca: { forma: Forma | ''; recusa?: boolean }; apurado: number; credito: number; grupos: Grupo[]; montagem?: number; pausaPor?: 'fatura' | 'admin' }
 export interface Membro { id: string; loja?: string; nome: string; fone: string; email: string; papel: Papel; pode: string[]; ativo: boolean; ent?: string }
-export interface Endereco { id: string; uid: string; nome: string; rua: string; ref: string; lugar: string }
+export interface Endereco { id: string; uid: string; nome: string; rua: string; ref: string; lugar: string; geo?: string }
 export interface Aviso { id: string; para: string; titulo: string; texto: string; link: string; em: number; lido?: boolean }
 export interface Estado {
   v: number; desvio: number; seq: number; eu: string | null;
@@ -69,8 +71,8 @@ export function proximo(p: Pedido): { vez: 'loja' | 'cliente' | 'entregador' | '
   if (p.status === 'preparo' && !v) return x('loja', 2, 'Prepare o pedido', 'Quando terminar, avise que está pronto.');
   if (p.status === 'pronto' && p.modo === 'retirada') return x('loja', 3, 'Entregue ao cliente no balcão', 'Peça o código de 4 números que aparece no app dele.');
   if (p.status === 'pronto' && p.modo === 'propria') return x('loja', 3, 'Mande seu entregador', 'Avise quando ele sair.');
-  if (p.status === 'caminho' && !v) return x('loja', 4, 'Confirme a entrega', 'Peça o código de 4 números ao cliente.');
-  if (p.status === 'caminho') return x('entregador', 6, 'O entregador está levando', 'Ele confirma quando chegar.');
+  if (p.status === 'caminho' && !v) return x('loja', 4, 'Confirme quando entregar', 'O cliente também pode avisar que recebeu.');
+  if (p.status === 'caminho') return x('entregador', 6, 'O entregador está levando', 'A coordenação ou o cliente confirma quando chegar.');
   if (v && !c) return x('loja', 2, 'Chame a moto', p.status === 'pronto' ? 'O pedido está pronto. É você quem chama.' : 'É você quem chama. Pode chamar enquanto prepara.');
   if (c === 'pedida') return x('entregador', 3, 'Procurando um entregador', 'Avisamos assim que alguém aceitar.');
   if (c === 'aceita') return x('loja', 4, 'Pague o frete de ' + rs(p.frete), 'Pix direto para o entregador. Ele só busca depois.');
@@ -129,14 +131,14 @@ const meiaNoite = (t: number) => { const d = new Date(t); d.setHours(24, 0, 0, 0
 const vai = (p: Pedido, st: Status, t: number) => { p.status = st; p.t[st] = t; };
 
 /* ---------- pedido ---------- */
-export function criaPedido(s: Estado, a: { uid: string; nome: string; fone: string; loja: string; itens: Item[]; modo: Modo; endereco?: string; ref?: string; lugar?: string; cupom?: string; peloLink?: boolean; codigo: string }, t: number): Pedido {
+export function criaPedido(s: Estado, a: { uid: string; nome: string; fone: string; loja: string; itens: Item[]; modo: Modo; endereco?: string; ref?: string; lugar?: string; geo?: string; cupom?: string; peloLink?: boolean; codigo: string }, t: number): Pedido {
   const l = L(s, a.loja); exige(situacao(l, t).aberta, 'A loja está fechada agora.'); exige(l.pix, 'Esta loja ainda não cadastrou a chave Pix.'); exige(a.itens.length, 'Seu carrinho está vazio.'); exige(a.nome.trim() && a.fone.trim(), 'Informe nome e celular.');
   const itens = a.itens.map(i => { const p = s.produtos.find(x => x.id === i.pid); exige(p && p.loja === a.loja, 'Cada pedido é de uma loja só.'); const e = erroOpcoes(l, p!, i.adic); exige(!e, p!.nome + ': ' + e); return { ...i, unit: unitario(l, p!, i.adic) }; });
   confere(s, itens); const produtos = somaItens(itens); exige(produtos >= l.entrega.minimo, 'O pedido mínimo desta loja é ' + rs(l.entrega.minimo) + '.');
   if (a.modo === 'retirada') exige(l.entrega.retirada, 'Esta loja não faz retirada.'); else exige(a.endereco, 'Escolha o endereço.');
   if (a.modo === 'vupt') exige(itens.every(i => s.produtos.find(p => p.id === i.pid)!.moto), 'Um dos produtos não cabe na moto. Escolha outra forma de receber.');
   const f = frete(s, l, a.modo, a.lugar), desconto = descontoCupom(s, a.loja, a.cupom || '', produtos, t);
-  const p: Pedido = { id: nid(s), num: 4600 + s.pedidos.length, loja: a.loja, uid: a.uid, nome: a.nome, fone: a.fone, itens, produtos, desconto, cupom: desconto ? a.cupom!.trim().toUpperCase() : undefined, frete: f, total: produtos - desconto + f, modo: a.modo, endereco: a.endereco, ref: a.ref, lugar: a.lugar, status: 'aguardando_pix', t: { aguardando_pix: t }, prazo: t + s.config.pixMin * MIN, codigo: a.codigo, peloLink: a.peloLink };
+  const p: Pedido = { id: nid(s), num: 4600 + s.pedidos.length, loja: a.loja, uid: a.uid, nome: a.nome, fone: a.fone, itens, produtos, desconto, cupom: desconto ? a.cupom!.trim().toUpperCase() : undefined, frete: f, total: produtos - desconto + f, modo: a.modo, endereco: a.endereco, ref: a.ref, lugar: a.lugar, geo: a.geo, status: 'aguardando_pix', t: { aguardando_pix: t }, prazo: t + s.config.pixMin * MIN, codigo: a.codigo, peloLink: a.peloLink };
   mexe(s, itens, -1); s.pedidos.unshift(p); avisa(s, 'loja:' + p.loja, 'Pedido #' + p.num + ' chegou', 'O cliente está fazendo o Pix de ' + rs(p.total) + '.', '/g/pedido/' + p.id, t); return p;
 }
 /** O cliente avisa que pagou. O VUPT não vê o Pix: quem confere é a loja, na conta dela. */
@@ -183,18 +185,33 @@ const E = (s: Estado, id: string) => { const e = s.entregadores.find(x => x.id =
 const avisaEnt = (s: Estado, ent: string | undefined, tt: string, tx: string, p: Pedido, t: number) => { for (const m of s.pessoas) if (m.papel === 'entregador' && (!ent || m.ent === ent)) avisa(s, m.id, tt, tx, '/t/corrida/' + p.id, t); };
 export function pedeMoto(s: Estado, id: string, t: number) { const p = P(s, id); exige(p.modo === 'vupt' && ['preparo', 'pronto'].includes(p.status), 'Este pedido não precisa de mototáxi agora.'); exige(!p.corrida, 'O mototáxi já foi solicitado.'); p.corrida = { st: 'pedida', em: t, recusas: [] }; const x = L(s, p.loja).nome + ' para ' + p.endereco + ', ' + rs(p.frete); avisa(s, 'entregas', 'Corrida #' + p.num, x, '/e/corrida/' + p.id, t); avisaEnt(s, undefined, 'Corrida nova', x, p, t); }
 const corrida = (p: Pedido, st: Corrida['st'], msg: string) => { exige(p.corrida?.st === st && ['preparo', 'pronto'].includes(p.status), msg); return p.corrida!; };
-export function aceitaCorrida(s: Estado, id: string, ent: string, t: number) { const p = P(s, id), c = corrida(p, 'pedida', 'Esta corrida já foi aceita.'), e = E(s, ent); exige(e.situacao === 'livre', 'Este entregador está de folga.'); exige(e.pix, 'Falta a chave Pix do entregador.'); c.st = 'aceita'; p.entregador = ent; avisa(s, 'loja:' + p.loja, e.nome + ' aceitou a corrida', 'Pague ' + rs(p.frete) + ' no Pix dele.', '/g/pedido/' + p.id, t); avisaEnt(s, ent, 'Corrida #' + p.num + ' é sua', 'Espere o Pix da loja antes de buscar.', p, t); }
+/** `coord`: a coordenação escolheu, então a corrida ainda precisa ser mandada pelo WhatsApp. */
+export function aceitaCorrida(s: Estado, id: string, ent: string, t: number, coord = false) { const p = P(s, id), c = corrida(p, 'pedida', 'Esta corrida já foi aceita.'), e = E(s, ent); exige(e.situacao === 'livre', 'Este entregador está de folga.'); exige(e.pix, 'Falta a chave Pix do entregador.'); c.st = 'aceita'; c.coord = coord || undefined; c.enviada = undefined; p.entregador = ent; avisa(s, 'loja:' + p.loja, e.nome + ' vai buscar o pedido', 'Pague ' + rs(p.frete) + ' no Pix dele.', '/g/pedido/' + p.id, t); avisaEnt(s, ent, 'Corrida #' + p.num + ' é sua', 'Espere o Pix da loja antes de buscar.', p, t); }
 export function recusaCorrida(s: Estado, id: string, ent: string, t: number) { const p = P(s, id), c = corrida(p, 'pedida', 'Esta corrida já foi aceita.'); if (!c.recusas.includes(ent)) c.recusas.push(ent); if (s.entregadores.filter(e => e.situacao === 'livre').every(e => c.recusas.includes(e.id))) { avisa(s, 'loja:' + p.loja, 'Ninguém aceitou a corrida ainda', 'Pedido #' + p.num + '. A coordenação foi avisada.', '/g/pedido/' + p.id, t); avisa(s, 'entregas', 'Corrida #' + p.num + ' sem entregador', 'Todos recusaram.', '/e/corrida/' + p.id, t); } }
 /** Só antes de a loja pagar: depois do Pix, a troca vira ocorrência. */
-export function soltaCorrida(s: Estado, id: string, t: number) { const p = P(s, id), c = corrida(p, 'aceita', 'A loja já pagou o frete. Registre um problema.'); c.st = 'pedida'; c.naoCaiu = undefined; if (p.entregador) c.recusas.push(p.entregador); p.entregador = undefined; avisa(s, 'loja:' + p.loja, 'O entregador desistiu', 'Estamos buscando outro. Não pague ainda.', '/g/pedido/' + p.id, t); }
+export function soltaCorrida(s: Estado, id: string, t: number) { const p = P(s, id), c = corrida(p, 'aceita', 'A loja já pagou o frete. Registre um problema.'); c.st = 'pedida'; c.naoCaiu = c.enviada = c.coord = undefined; if (p.entregador) c.recusas.push(p.entregador); p.entregador = undefined; avisa(s, 'loja:' + p.loja, 'O entregador desistiu', 'Estamos buscando outro. Não pague ainda.', '/g/pedido/' + p.id, t); }
 export function pagouFrete(s: Estado, id: string, t: number) { const p = P(s, id), c = corrida(p, 'aceita', 'Ainda não há entregador para pagar.'); c.st = 'paga'; c.naoCaiu = undefined; avisaEnt(s, p.entregador, 'A loja pagou o frete', 'Confira ' + rs(p.frete) + ' na sua conta e confirme.', p, t); avisa(s, 'entregas', 'Frete do #' + p.num + ' pago', 'Falta o entregador confirmar.', '/e/corrida/' + p.id, t); }
 export function recebeuFrete(s: Estado, id: string, sim: boolean, t: number) { const p = P(s, id), c = corrida(p, 'paga', 'A loja ainda não avisou o pagamento.'); if (sim) c.st = 'recebida'; else { c.st = 'aceita'; c.naoCaiu = true; } avisa(s, 'loja:' + p.loja, sim ? 'O entregador recebeu o frete' : 'O frete do #' + p.num + ' não caiu', sim ? 'Ele já pode buscar o pedido.' : 'Confira o Pix no seu banco.', '/g/pedido/' + p.id, t); }
+/** O código só existe no balcão, onde o cliente está na frente da loja. Na entrega, confirma a coordenação, a loja (entrega própria), o entregador ou o cliente. */
 export function conclui(s: Estado, id: string, codigo: string | null, t: number) {
   const p = P(s, id); exige(p.status === (p.modo === 'retirada' ? 'pronto' : 'caminho'), 'Este pedido ainda não pode ser concluído.');
-  if (p.modo !== 'vupt') exige((codigo || '').trim() === p.codigo, 'Código errado. Peça os 4 números ao cliente.');
+  if (p.modo === 'retirada') exige((codigo || '').trim() === p.codigo, 'Código errado. Peça os 4 números ao cliente.');
   vai(p, 'concluido', t);
   avisa(s, p.uid, 'Pedido entregue', 'Conte como foi.', '/pedido/' + p.id, t);
 }
+/** Quem comprou avisa que chegou. Vale como confirmação para todos. */
+export function recebi(s: Estado, id: string, t: number) { const p = P(s, id); exige(p.status === 'caminho', 'Este pedido ainda não saiu para entrega.'); conclui(s, id, null, t); avisa(s, 'loja:' + p.loja, 'O cliente recebeu o #' + p.num, 'Pedido concluído.', '/g/pedido/' + id, t); if (p.modo === 'vupt') avisa(s, 'entregas', 'O cliente recebeu o #' + p.num, 'Corrida concluída.', '/e/corrida/' + id, t); }
+
+/* ---------- mensagens prontas para o WhatsApp do entregador ---------- */
+const mapa = (q: string) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+const CIDADE = 'Campo Formoso, BA';
+export const mapaDe = (s: Estado, p: Pedido) => mapa(p.geo || [p.endereco, p.lugar && p.lugar !== 'sede' ? s.lugares.find(x => x.id === p.lugar)?.nome : '', CIDADE].filter(Boolean).join(', '));
+/** Tudo o que o entregador precisa saber, numa mensagem só. Ele não precisa ter o app. */
+export function textoCorrida(s: Estado, id: string): string {
+  const p = P(s, id), l = L(s, p.loja), g = s.lugares.find(x => x.id === p.lugar);
+  return [`*Corrida VUPT, pedido #${p.num}*`, p.status === 'pronto' ? 'O pedido já está pronto.' : 'A loja ainda está preparando.', '', '*1. Buscar*', l.nome, l.endereco, 'Mapa: ' + mapa(l.nome + ', ' + l.endereco + ', ' + CIDADE), `Na loja, diga: pedido #${p.num}`, '', '*2. Levar*', p.endereco + ', ' + (g && g.id !== 'sede' ? g.nome : 'Campo Formoso'), ...(p.ref ? ['Referência: ' + p.ref] : []), (p.geo ? 'Local exato: ' : 'Mapa: ') + mapaDe(s, p), `Cliente: ${p.nome}, ${p.fone}`, '', '*O que vai na moto*', ...p.itens.map(i => `${i.qtd}x ${i.nome}${i.vnome ? ' (' + i.vnome + ')' : ''}`), '', `*Frete: ${rs(p.frete).replace('\u00a0', ' ')}*`, 'A loja paga no seu Pix antes de você buscar.', 'O pedido já está pago. Não cobre nada do cliente.', '', 'Quando entregar, responda aqui: ENTREGUE'].join('\n');
+}
+export const mandouCorrida = (s: Estado, id: string, t: number) => { const c = P(s, id).corrida; exige(c && c.st !== 'pedida', 'Escolha o entregador primeiro.'); c!.enviada = t; };
 export function reclama(s: Estado, id: string, motivo: string, texto: string, valor: number, t: number) {
   const p = P(s, id); exige(['caminho', 'concluido', 'preparo', 'pronto'].includes(p.status), 'Este pedido não aceita reclamação.'); exige(!p.reclamacao, 'Já existe uma reclamação neste pedido.'); exige(valor > 0 && valor <= p.total, 'Valor inválido.');
   p.reclamacao = { motivo, texto, valor, em: t, status: 'aberta' }; avisa(s, 'loja:' + p.loja, 'Reclamação no #' + p.num, motivo, '/g/pedido/' + p.id, t); avisa(s, 'admin', 'Reclamação no #' + p.num, motivo, '/a/pedido/' + p.id, t);
@@ -237,6 +254,7 @@ export function relogio(s: Estado, t: number): boolean {
   let m = false;
   for (const p of s.pedidos) if (p.status === 'aguardando_loja' && !p.naoAchou && !p.lembrou && p.prazo > t && p.prazo - t < 5 * MIN) { p.lembrou = true; avisa(s, 'loja:' + p.loja, 'Faltam 5 minutos para responder o #' + p.num, 'Sem resposta, a loja fecha até amanhã.', '/g/pedido/' + p.id, t); m = true; }
   for (const p of [...s.pedidos].reverse()) { if (p.prazo > t) continue; if (p.status === 'aguardando_pix') { encerra(s, p, 'pix_vencido', 'O tempo para pagar acabou', p.prazo, false); m = true; } else if (p.status === 'aguardando_loja') { if (p.naoAchou) semPix(s, p, p.prazo); else ignora(s, p, p.prazo); m = true; } }
+  for (const p of s.pedidos) if (p.status === 'caminho' && !p.cobrou && p.t.caminho! + 2 * HORA <= t) { p.cobrou = true; m = true; avisa(s, p.uid, 'Seu pedido chegou?', 'Abra o pedido e avise que recebeu.', '/pedido/' + p.id, t); avisa(s, p.modo === 'vupt' ? 'entregas' : 'loja:' + p.loja, 'O #' + p.num + ' já foi entregue?', 'Saiu há mais de 2 horas e ninguém confirmou.', (p.modo === 'vupt' ? '/e/corrida/' : '/g/pedido/') + p.id, t); }
   for (const l of s.lojas) {
     if (l.fechadaAte && l.fechadaAte <= t) { l.fechadaAte = 0; m = true; }
     while (mes(l.apurado, 1) <= t) { fecha(s, l, mes(l.apurado, 1)); m = true; }
@@ -255,7 +273,7 @@ export function abreLoja(s: Estado, l: Loja, uid: string, t: number) { exige(!s.
 
 /* ---------- vitrine do dia ---------- */
 export const noAr = (s: Estado, t: number, loja?: string) => s.vitrines.filter(v => v.em + DIA > t && (!loja || v.loja === loja) && s.lojas.some(l => l.id === v.loja && l.status === 'ativa' && !l.bloqueada));
-export function publica(s: Estado, v: Omit<Vitrine, 'id' | 'em' | 'vistas' | 'toques'>, t: number) { exige(v.foto || v.arte, 'Escolha uma foto ou um produto.'); if (v.pid) exige(s.produtos.some(p => p.id === v.pid && p.loja === v.loja), 'Marque um produto da sua loja.'); exige(noAr(s, t, v.loja).length < 10, 'São até 10 publicações por dia.'); s.vitrines = s.vitrines.filter(x => x.em + 7 * DIA > t); s.vitrines.forEach(x => { if (x.em + DIA < t) x.foto = undefined; }); s.vitrines.unshift({ ...v, id: nid(s), em: t, vistas: 0, toques: 0 }); }
+export function publica(s: Estado, v: Omit<Vitrine, 'id' | 'em' | 'vistas' | 'toques'>, t: number) { exige(v.foto || v.arte || v.texto, 'Coloque uma foto, um texto ou um produto.'); if (v.pid) exige(s.produtos.some(p => p.id === v.pid && p.loja === v.loja), 'Marque um produto da sua loja.'); exige(noAr(s, t, v.loja).length < 10, 'São até 10 publicações por dia.'); s.vitrines = s.vitrines.filter(x => x.em + 7 * DIA > t); s.vitrines.forEach(x => { if (x.em + DIA < t) x.foto = undefined; }); s.vitrines.unshift({ ...v, id: nid(s), em: t, vistas: 0, toques: 0 }); }
 
 /* ---------- entregas ---------- */
 /** Entrega que não deu certo: volta para a mesa do coordenador e da administração. */

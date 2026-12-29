@@ -55,7 +55,7 @@ export const FUNDO: Record<string, string> = {
  "flor": "#FFE0EA",
  "cesta": "#DDF3E5"
 };
-export const IC: Record<string, string> = {pause:'M8 5v14M16 5v14',play:'M7 4l13 8-13 8z',print:'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',up:'M12 20V5M5 12l7-7 7 7',
+export const IC: Record<string, string> = {image:'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01',pause:'M8 5v14M16 5v14',play:'M7 4l13 8-13 8z',print:'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',up:'M12 20V5M5 12l7-7 7 7',
  "heart": "M12 20.500S3.500 15 3.500 9A4.600 4.600 0 0112 6.500 4.600 4.600 0 0120.500 9c0 6-8.500 11.500-8.500 11.500z",
  "star": "M12 3.500l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 17l-5.300 3 1.100-6L3.400 9.800l6-.8z",
  "brush": "M4 20c3 0 5-1 5-3.500A2.500 2.500 0 004 16.500C4 18 3.500 19 3 19.500M9.500 14L19 3.500l2 2L11 15.500",

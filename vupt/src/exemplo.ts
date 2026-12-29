@@ -4,7 +4,7 @@ const H7 = () => Array.from({ length: 7 }, () => ({ abre: '06:00', fecha: '23:59
 export const TODAS = ['pedidos', 'vender', 'desconto', 'cancelar', 'produtos', 'financeiro', 'loja', 'equipe'];
 export const SECOES = ['Vitrine do dia', 'Destaques', 'Sobre a loja', 'Avaliações'];
 export const PARES: Record<string, { nome: string; t: string; c: string }> = {
-  forte: { nome: 'Forte', t: 'Anton', c: 'Barlow' }, elegante: { nome: 'Elegante', t: 'Playfair Display', c: 'Jost' }, moderna: { nome: 'Moderna', t: 'Bricolage Grotesque', c: 'Inter' }, limpa: { nome: 'Limpa', t: 'Outfit', c: 'Outfit' }, tecnica: { nome: 'Técnica', t: 'Space Grotesk', c: 'Inter' }, obra: { nome: 'Robusta', t: 'Barlow Condensed', c: 'Barlow' }, doce: { nome: 'Artesanal', t: 'Fraunces', c: 'Nunito Sans' }, alegre: { nome: 'Alegre', t: 'Baloo 2', c: 'Nunito Sans' },
+  basica: { nome: 'Montserrat', t: 'Montserrat', c: 'Montserrat' },   forte: { nome: 'Forte', t: 'Anton', c: 'Barlow' }, elegante: { nome: 'Elegante', t: 'Playfair Display', c: 'Jost' }, moderna: { nome: 'Moderna', t: 'Bricolage Grotesque', c: 'Inter' }, limpa: { nome: 'Limpa', t: 'Outfit', c: 'Outfit' }, tecnica: { nome: 'Técnica', t: 'Space Grotesk', c: 'Inter' }, obra: { nome: 'Robusta', t: 'Barlow Condensed', c: 'Barlow' }, doce: { nome: 'Artesanal', t: 'Fraunces', c: 'Nunito Sans' }, alegre: { nome: 'Alegre', t: 'Baloo 2', c: 'Nunito Sans' },
 };
 /** Cinco tipos de loja. Cada um tem tela, produto e gestão próprios; o estilo só troca a aparência. */
 export type Estilo = Pick<Pagina, 'cor' | 'botao' | 'fundo' | 'letra' | 'forma'> & { nome: string };

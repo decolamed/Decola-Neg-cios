@@ -7,48 +7,60 @@ export const HORA = 3600e3, DIA = 24 * HORA, MIN = 60e3;
 export class Erro extends Error {}
 const exige = (ok: any, msg: string) => { if (!ok) throw new Erro(msg); };
 
-export type Papel = 'cliente' | 'dono' | 'gerente' | 'funcionario' | 'coordenador' | 'atendimento' | 'financeiro' | 'admin';
+export type Papel = 'cliente' | 'dono' | 'gerente' | 'funcionario' | 'coordenador' | 'entregador' | 'atendimento' | 'financeiro' | 'admin';
 export type Status = 'aguardando_pix' | 'aguardando_loja' | 'preparo' | 'pronto' | 'caminho' | 'concluido' | 'recusado' | 'ignorado' | 'cancelado' | 'pix_vencido';
 export type Modo = 'vupt' | 'propria' | 'retirada';
 export interface Variacao { id: string; nome: string; estoque: number }
 export interface Produto { id: string; loja: string; nome: string; desc: string; preco: number; de?: number; cat: string; arte: string; foto?: string; estoque: number | null; minimo: number; ativo: boolean; variacoes: Variacao[]; adicionais: { nome: string; preco: number }[]; codigo?: string; moto: boolean; campos?: Record<string, string> }
 export interface Item { pid: string; nome: string; arte: string; foto?: string; qtd: number; unit: number; adic: string[]; obs?: string; vid?: string; vnome?: string }
 export interface Reclamacao { motivo: string; texto: string; valor: number; em: number; status: 'aberta' | 'resolvida'; resposta?: string; decisao?: string; devolvido?: number; responsavel?: string }
-export interface Pedido { id: string; num: number; loja: string; uid: string; nome: string; fone: string; itens: Item[]; produtos: number; desconto: number; cupom?: string; frete: number; total: number; modo: Modo; endereco?: string; ref?: string; lugar?: string; status: Status; t: Partial<Record<Status, number>>; prazo: number; codigo: string; fixa: number; pct: number; motivo?: string; entregador?: string; reclamacao?: Reclamacao; nota?: number; comentario?: string; respostaLoja?: string; peloLink?: boolean }
+/** Quem recebeu o Pix devolve por fora; o app só acompanha. */
+export interface Devolucao { valor: number; motivo: string; quem: 'Loja' | 'Entregador'; em: number; status: 'pendente' | 'feita' | 'confirmada'; feitaEm?: number; naoCaiu?: boolean }
+export interface Corrida { st: 'pedida' | 'aceita' | 'paga' | 'recebida'; em: number; recusas: string[]; naoCaiu?: boolean }
+export interface Pedido { id: string; num: number; loja: string; uid: string; nome: string; fone: string; itens: Item[]; produtos: number; desconto: number; cupom?: string; frete: number; total: number; modo: Modo; endereco?: string; ref?: string; lugar?: string; status: Status; t: Partial<Record<Status, number>>; prazo: number; codigo: string; naoAchou?: number; insistiu?: boolean; corrida?: Corrida; devolucao?: Devolucao; fatura?: string; motivo?: string; entregador?: string; reclamacao?: Reclamacao; nota?: number; comentario?: string; respostaLoja?: string; peloLink?: boolean }
 export interface Venda { id: string; num: number; loja: string; itens: Item[]; bruto: number; desconto: number; total: number; pag: string; por: string; cliente?: string; em: number; cancel?: { motivo: string; por: string; status: 'pedido' | 'aprovado' | 'negado' } }
-export interface Mov { id: string; loja: string; tipo: 'venda' | 'taxa' | 'reembolso' | 'saque' | 'ajuste'; ref: string; desc: string; valor: number; em: number; libera: number; retido?: number }
-export interface Loja { id: string; nome: string; cat: string; arte: string; c1: string; c2: string; dono: string; status: 'analise' | 'ativa' | 'pausada'; aberta: boolean; fechadaAte: number; bloqueada: boolean; ignorados: number[]; devendo: number; apelo?: string; endereco: string; fone: string; sobre: string; pix: string; titular: string; doc: string; horario: { abre: string; fecha: string; on: boolean }[]; entrega: { vupt: boolean; propria: boolean; retirada: boolean; preco: number; minimo: number; previsao: string }; link: { modelo: string; cor: string; botao: string; fundo: string; letra: string; frase: string; acao: string; secoes: string[] }; m3: { m: string; c1: string; c2: string; w: string; g: string; nome: string }; desde: number; gratisAte: number; pagoAte?: number }
-export interface Membro { id: string; loja?: string; nome: string; fone: string; email: string; papel: Papel; pode: string[]; ativo: boolean }
+/** Cobrança mensal do plano. `base` são as vendas contabilizadas do período. */
+export interface Fatura { id: string; loja: string; plano: Plano; de: number; ate: number; base: number; pct: number; credito: number; valor: number; vence: number; status: 'aberta' | 'paga' | 'recusada' | 'isenta'; pedidos: number; pagaEm?: number; como?: string }
+export type Plano = 'fixo' | 'porcentagem';
+export type Forma = 'cartao' | 'pixauto';
+/** Página própria. O modelo dá a montagem; tudo aqui a loja pode trocar. */
+export interface Pagina { modelo: string; cor: string; botao: string; fundo: string; letra: string; forma: 'reto' | 'suave' | 'redondo'; cartao: 'sombra' | 'linha' | 'liso'; capa: 'cheia' | 'dividida' | 'texto' | 'faixa'; prod: 'lista' | 'grade' | 'alto' | 'largo' | 'tabela'; icones: 'desenho' | 'letra' | 'sem'; frase: string; sub: string; acao: string; faixa: string; sobre: string; insta: string; secoes: string[]; catArte: Record<string, string>; fotoSobre?: string }
+/** Publicação que fica 24 horas no ar. O preço nunca é digitado: vem do produto marcado. */
+export interface Vitrine { id: string; loja: string; foto?: string; arte?: string; fundo: string; texto: string; pid?: string; em: number; vistas: number; toques: number; denuncia?: string }
+export interface Loja { id: string; nome: string; cat: string; arte: string; c1: string; c2: string; dono: string; status: 'ativa' | 'pausada'; aberta: boolean; fechadaAte: number; bloqueada: boolean; ignorados: number[]; motivoBloqueio?: string; apelo?: string; logo?: string; capaFoto?: string; endereco: string; fone: string; sobre: string; pix: string; titular: string; doc: string; horario: { abre: string; fecha: string; on: boolean }[]; entrega: { vupt: boolean; propria: boolean; retirada: boolean; preco: number; minimo: number; previsao: string }; link: Pagina; m3: { m: string; c1: string; c2: string; w: string; g: string; nome: string }; desde: number; gratisAte: number; plano: Plano; planoNovo?: Plano; cobranca: { forma: Forma | ''; recusa?: boolean }; apurado: number; credito: number; pausaPor?: 'fatura' | 'admin' }
+export interface Membro { id: string; loja?: string; nome: string; fone: string; email: string; papel: Papel; pode: string[]; ativo: boolean; ent?: string }
 export interface Endereco { id: string; uid: string; nome: string; rua: string; ref: string; lugar: string }
 export interface Aviso { id: string; para: string; titulo: string; texto: string; link: string; em: number; lido?: boolean }
 export interface Estado {
   v: number; desvio: number; seq: number; eu: string | null;
-  config: { fixa: number; pct: number; pixCusto: number; mensalidade: number; mesesGratis: number; aceitarMin: number; pixMin: number; saqueHoras: number; saqueMin: number; ignoradosDias: number; faixa: string };
-  lugares: { id: string; nome: string; equipe: number; vupt: number; atende: boolean }[];
-  entregadores: { id: string; nome: string; placa: string; fone: string; situacao: 'livre' | 'folga' }[];
-  categorias: string[]; lojas: Loja[]; produtos: Produto[]; pessoas: Membro[]; enderecos: Endereco[]; pedidos: Pedido[]; vendas: Venda[]; movs: Mov[];
+  config: { mensalidade: number; pct: number; mesesGratis: number; venceDia: number; tolerancia: number; aceitarMin: number; pixMin: number; ignoradosDias: number; faixa: string };
+  lugares: { id: string; nome: string; preco: number; atende: boolean }[];
+  entregadores: { id: string; nome: string; placa: string; fone: string; pix: string; situacao: 'livre' | 'folga' }[];
+  categorias: string[]; lojas: Loja[]; produtos: Produto[]; pessoas: Membro[]; enderecos: Endereco[]; pedidos: Pedido[]; vendas: Venda[]; faturas: Fatura[]; vitrines: Vitrine[];
   lancamentos: { id: string; loja: string; tipo: 'entrada' | 'saida'; desc: string; valor: number; em: number }[];
   cupons: { id: string; loja: string; codigo: string; tipo: 'valor' | 'pct'; valor: number; minimo: number; ate: number; limite: number; usos: number; ativo: boolean }[];
   ocorrencias: { id: string; pedido: string; motivo: string; texto: string; em: number; status: 'aberta' | 'resolvida'; decisao?: string }[];
-  vuptMovs: { id: string; desc: string; ref: string; valor: number; em: number }[];
-  repasses: { id: string; valor: number; em: number; corridas: number }[];
   avisos: Aviso[]; registro: { em: number; quem: string; oque: string; onde: string }[];
   carrinho: { loja: string; itens: Item[]; peloLink?: boolean } | null; favoritos: string[]; notas: Record<string, string>;
 }
-export const REGRAS = { fixa: 299, pct: 4, pixCusto: 199, mensalidade: 1990, mesesGratis: 2, aceitarMin: 10, pixMin: 10, saqueHoras: 24, saqueMin: 2000, ignoradosDias: 30, faixa: '' };
+/** Mensalidade, porcentagem, vencimento e tolerância são valores de exemplo, ainda não aprovados. */
+export const REGRAS = { mensalidade: 3990, pct: 5, mesesGratis: 2, venceDia: 10, tolerancia: 7, aceitarMin: 10, pixMin: 10, ignoradosDias: 30, faixa: '' };
 
 /* ---------- contas ---------- */
 export const pctDe = (valor: number, pct: number) => Math.round(valor * pct / 100);
 export const unitario = (p: Produto, adic: string[]) => p.preco + p.adicionais.filter(a => adic.includes(a.nome)).reduce((s, a) => s + a.preco, 0);
 export const somaItens = (i: Item[]) => i.reduce((s, x) => s + x.unit * x.qtd, 0);
-export const liquido = (p: Pedido) => p.produtos - p.desconto - p.fixa - p.pct + (p.modo === 'propria' ? p.frete : 0);
+/** Parte da loja no pedido. Na Entrega VUPT, o frete é do entregador. */
+export const daLoja = (p: Pedido) => p.produtos - p.desconto + (p.modo === 'propria' ? p.frete : 0) - (p.devolucao?.quem === 'Loja' && p.status === 'concluido' ? p.devolucao.valor : 0);
+/** O que entra no plano de porcentagem: produtos do pedido entregue, já com desconto e devolução. Frete e balcão ficam fora. */
+export const contabil = (p: Pedido) => p.status !== 'concluido' ? 0 : Math.max(0, p.produtos - p.desconto - (p.devolucao?.quem === 'Loja' ? p.devolucao.valor : 0));
+export const mes = (t: number, soma = 0) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth() + soma, 1).getTime(); };
 export const estoqueDe = (p: Produto, vid?: string): number => p.variacoes.length ? (vid ? p.variacoes.find(v => v.id === vid)?.estoque ?? 0 : p.variacoes.reduce((s, v) => s + v.estoque, 0)) : p.estoque ?? Infinity;
 export const disponivel = (p: Produto) => p.ativo && estoqueDe(p) > 0;
 export const estoqueBaixo = (p: Produto) => estoqueDe(p) !== Infinity && estoqueDe(p) <= p.minimo;
 const minutos = (h: string) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
 /** Aberta de fato: loja liberada, sem castigo, ligada pelo dono e dentro do horário. */
 export function situacao(l: Loja, agora: number): { aberta: boolean; texto: string } {
-  if (l.status === 'analise') return { aberta: false, texto: 'Em análise' };
   if (l.status === 'pausada') return { aberta: false, texto: 'Fora do ar' };
   if (l.bloqueada) return { aberta: false, texto: 'Fechada' };
   if (l.fechadaAte > agora) return { aberta: false, texto: 'Volta amanhã' };
@@ -59,15 +71,10 @@ export function situacao(l: Loja, agora: number): { aberta: boolean; texto: stri
   return dentro ? { aberta: true, texto: 'Aberta até ' + hora(h.fecha) } : { aberta: false, texto: 'Abre às ' + hora(h.abre) };
 }
 const hora = (h: string) => { const [a, b] = h.split(':'); return +a + 'h' + (b === '00' ? '' : b); };
-export function saldo(s: Estado, loja: string, agora: number) {
-  let livre = 0, liberar = 0, retido = 0;
-  for (const m of s.movs) if (m.loja === loja) { const r = Math.min(m.retido || 0, Math.max(0, m.valor)); retido += r; const v = m.valor - r; if (m.libera <= agora) livre += v; else liberar += v; }
-  return { livre, liberar, retido };
-}
 export function frete(s: Estado, l: Loja, modo: Modo, lugar?: string): number {
   if (modo === 'retirada') return 0;
   if (modo === 'propria') { exige(l.entrega.propria, 'Esta loja não faz entrega própria.'); return l.entrega.preco; }
-  const g = s.lugares.find(x => x.id === lugar); exige(l.entrega.vupt, 'Esta loja não usa a Entrega VUPT.'); exige(g?.atende, 'A Entrega VUPT ainda não chega neste endereço.'); return g!.equipe + g!.vupt;
+  const g = s.lugares.find(x => x.id === lugar); exige(l.entrega.vupt, 'Esta loja não usa a Entrega VUPT.'); exige(g?.atende, 'A Entrega VUPT ainda não chega neste endereço.'); return g!.preco;
 }
 export function descontoCupom(s: Estado, loja: string, codigo: string, produtos: number, agora: number): number {
   if (!codigo) return 0; const c = s.cupons.find(x => x.loja === loja && x.codigo === codigo.trim().toUpperCase());
@@ -82,8 +89,6 @@ const L = (s: Estado, id: string) => { const l = s.lojas.find(x => x.id === id);
 const P = (s: Estado, id: string) => { const p = s.pedidos.find(x => x.id === id); exige(p, 'Pedido não encontrado.'); return p!; };
 export const avisa = (s: Estado, para: string, titulo: string, texto: string, link: string, em: number) => { s.avisos.unshift({ id: nid(s), para, titulo, texto, link, em }); s.avisos.length = Math.min(s.avisos.length, 200); };
 export const registra = (s: Estado, quem: string, oque: string, onde: string, em: number) => { s.registro.unshift({ em, quem, oque, onde }); s.registro.length = Math.min(s.registro.length, 300); };
-const mov = (s: Estado, m: Omit<Mov, 'id'>) => s.movs.unshift({ id: nid(s), ...m });
-const vupt = (s: Estado, desc: string, ref: string, valor: number, em: number) => s.vuptMovs.unshift({ id: nid(s), desc, ref, valor, em });
 function mexe(s: Estado, itens: Item[], sinal: 1 | -1) {
   for (const i of itens) { const p = s.produtos.find(x => x.id === i.pid); if (!p) continue; const v = p.variacoes.find(x => x.id === i.vid); if (v) v.estoque += sinal * i.qtd; else if (p.estoque !== null && !p.variacoes.length) p.estoque += sinal * i.qtd; }
 }
@@ -96,78 +101,134 @@ const vai = (p: Pedido, st: Status, t: number) => { p.status = st; p.t[st] = t; 
 
 /* ---------- pedido ---------- */
 export function criaPedido(s: Estado, a: { uid: string; nome: string; fone: string; loja: string; itens: Item[]; modo: Modo; endereco?: string; ref?: string; lugar?: string; cupom?: string; peloLink?: boolean; codigo: string }, t: number): Pedido {
-  const l = L(s, a.loja); exige(situacao(l, t).aberta, 'A loja está fechada agora.'); exige(a.itens.length, 'Seu carrinho está vazio.'); exige(a.nome.trim() && a.fone.trim(), 'Informe nome e celular.');
+  const l = L(s, a.loja); exige(situacao(l, t).aberta, 'A loja está fechada agora.'); exige(l.pix, 'Esta loja ainda não cadastrou a chave Pix.'); exige(a.itens.length, 'Seu carrinho está vazio.'); exige(a.nome.trim() && a.fone.trim(), 'Informe nome e celular.');
   const itens = a.itens.map(i => { const p = s.produtos.find(x => x.id === i.pid); exige(p && p.loja === a.loja, 'Cada pedido é de uma loja só.'); return { ...i, unit: unitario(p!, i.adic) }; });
   confere(s, itens); const produtos = somaItens(itens); exige(produtos >= l.entrega.minimo, 'O pedido mínimo desta loja é ' + rs(l.entrega.minimo) + '.');
   if (a.modo === 'retirada') exige(l.entrega.retirada, 'Esta loja não faz retirada.'); else exige(a.endereco, 'Escolha o endereço.');
   if (a.modo === 'vupt') exige(itens.every(i => s.produtos.find(p => p.id === i.pid)!.moto), 'Um dos produtos não cabe na moto. Escolha outra forma de receber.');
   const f = frete(s, l, a.modo, a.lugar), desconto = descontoCupom(s, a.loja, a.cupom || '', produtos, t);
-  const p: Pedido = { id: nid(s), num: 4600 + s.pedidos.length, loja: a.loja, uid: a.uid, nome: a.nome, fone: a.fone, itens, produtos, desconto, cupom: desconto ? a.cupom!.trim().toUpperCase() : undefined, frete: f, total: produtos - desconto + f, modo: a.modo, endereco: a.endereco, ref: a.ref, lugar: a.lugar, status: 'aguardando_pix', t: { aguardando_pix: t }, prazo: t + s.config.pixMin * MIN, codigo: a.codigo, fixa: s.config.fixa, pct: pctDe(produtos - desconto, s.config.pct), peloLink: a.peloLink };
-  mexe(s, itens, -1); s.pedidos.unshift(p); return p;
+  const p: Pedido = { id: nid(s), num: 4600 + s.pedidos.length, loja: a.loja, uid: a.uid, nome: a.nome, fone: a.fone, itens, produtos, desconto, cupom: desconto ? a.cupom!.trim().toUpperCase() : undefined, frete: f, total: produtos - desconto + f, modo: a.modo, endereco: a.endereco, ref: a.ref, lugar: a.lugar, status: 'aguardando_pix', t: { aguardando_pix: t }, prazo: t + s.config.pixMin * MIN, codigo: a.codigo, peloLink: a.peloLink };
+  mexe(s, itens, -1); s.pedidos.unshift(p); avisa(s, 'loja:' + p.loja, 'Pedido #' + p.num + ' chegou', 'O cliente está fazendo o Pix de ' + rs(p.total) + '.', '/g/pedido/' + p.id, t); return p;
 }
-export function pixCaiu(s: Estado, id: string, t: number) {
-  const p = P(s, id); exige(p.status === 'aguardando_pix' && p.prazo > t, 'Este Pix já venceu.'); vai(p, 'aguardando_loja', t); p.prazo = t + s.config.aceitarMin * MIN;
+/** O cliente avisa que pagou. O VUPT não vê o Pix: quem confere é a loja, na conta dela. */
+export function informaPix(s: Estado, id: string, t: number) {
+  const p = P(s, id); exige(p.status === 'aguardando_pix' && p.prazo > t, 'O prazo deste Pix acabou.'); vai(p, 'aguardando_loja', t); p.prazo = t + s.config.aceitarMin * MIN;
   const c = s.cupons.find(x => x.loja === p.loja && x.codigo === p.cupom); if (c) c.usos++;
-  avisa(s, 'loja:' + p.loja, 'Pedido novo #' + p.num, 'Responda em ' + s.config.aceitarMin + ' minutos. ' + rs(p.total), '/g/pedido/' + p.id, t);
+  avisa(s, 'loja:' + p.loja, 'Confira o Pix do #' + p.num, 'O cliente avisou que pagou ' + rs(p.total) + '. Responda em ' + s.config.aceitarMin + ' minutos.', '/g/pedido/' + p.id, t);
 }
-export function aceita(s: Estado, id: string, t: number) { const p = P(s, id); exige(p.status === 'aguardando_loja', 'Este pedido já foi respondido.'); exige(p.prazo > t, 'O tempo para aceitar acabou.'); vai(p, 'preparo', t); avisa(s, p.uid, 'Pedido aceito', L(s, p.loja).nome + ' já está preparando.', '/pedido/' + p.id, t); }
-/** Cliente recebe tudo de volta. Quem paga a tarifa do Pix muda conforme o motivo. */
-function devolve(s: Estado, p: Pedido, st: Status, motivo: string, t: number) { vai(p, st, t); p.motivo = motivo; mexe(s, p.itens, 1); const c = s.cupons.find(x => x.loja === p.loja && x.codigo === p.cupom); if (c && c.usos) c.usos--; vupt(s, 'Tarifa do Pix de pedido devolvido', '#' + p.num, -s.config.pixCusto, t); }
+/** Um toque só: a loja confirma que o Pix caiu na conta dela e aceita o pedido. */
+export function confirma(s: Estado, id: string, t: number) { const p = P(s, id); exige(p.status === 'aguardando_loja' || p.status === 'aguardando_pix', 'Este pedido já foi respondido.'); exige(p.prazo > t, 'O tempo para responder acabou.'); if (!p.t.aguardando_loja) p.t.aguardando_loja = t; p.naoAchou = undefined; vai(p, 'preparo', t); avisa(s, p.uid, 'Pedido e pagamento confirmados', L(s, p.loja).nome + ' já está preparando.', '/pedido/' + p.id, t); }
+/** A loja respondeu, mas não achou o Pix. O cliente confere uma vez; depois disso o pedido é cancelado, sem punir a loja. */
+export function naoAchei(s: Estado, id: string, t: number) {
+  const p = P(s, id); exige(p.status === 'aguardando_loja' && !p.naoAchou, 'Este pedido já foi respondido.'); exige(p.prazo > t, 'O tempo para responder acabou.');
+  if (p.insistiu) return semPix(s, p, t);
+  p.naoAchou = t; p.prazo = t + s.config.aceitarMin * MIN; avisa(s, p.uid, 'A loja não achou seu Pix', 'Confira no seu banco e responda em ' + s.config.aceitarMin + ' minutos.', '/pedido/' + p.id, t);
+}
+export function insiste(s: Estado, id: string, t: number) { const p = P(s, id); exige(p.status === 'aguardando_loja' && p.naoAchou && p.prazo > t, 'O prazo acabou.'); p.naoAchou = undefined; p.insistiu = true; p.prazo = t + s.config.aceitarMin * MIN; avisa(s, 'loja:' + p.loja, 'Confira de novo o Pix do #' + p.num, 'O cliente conferiu e diz que pagou.', '/g/pedido/' + p.id, t); }
+const semPix = (s: Estado, p: Pedido, t: number) => { encerra(s, p, 'cancelado', 'A loja não achou o Pix', t, false); avisa(s, p.uid, 'Pedido #' + p.num + ' cancelado', 'A loja não achou o Pix.', '/pedido/' + p.id, t); };
+/** Pagou e o pedido morreu mesmo assim: abre a devolução para a loja resolver, com a administração acompanhando. */
+export function cobraDevolucao(s: Estado, id: string, t: number) { const p = P(s, id); exige(['pix_vencido', 'cancelado'].includes(p.status) && !p.devolucao, 'Este pedido já tem uma devolução.'); p.devolucao = { valor: p.total, motivo: 'O cliente diz que pagou', quem: 'Loja', em: t, status: 'pendente' }; avisa(s, 'loja:' + p.loja, 'Cliente diz que pagou o #' + p.num, 'Se o Pix caiu, devolva ' + rs(p.total) + '.', '/g/pedido/' + p.id, t); avisa(s, 'admin', 'Devolução em aberto no #' + p.num, 'O cliente diz que pagou.', '/a/devolucoes', t); }
+/** Encerra sem entrega. Se o cliente pagou, a loja deve devolver direto a ele. */
+function encerra(s: Estado, p: Pedido, st: Status, motivo: string, t: number, pago: boolean) {
+  vai(p, st, t); p.motivo = motivo; mexe(s, p.itens, 1); const c = s.cupons.find(x => x.loja === p.loja && x.codigo === p.cupom); if (c && c.usos && p.t.aguardando_loja) c.usos--;
+  if (pago) { p.devolucao = { valor: p.total, motivo, quem: 'Loja', em: t, status: 'pendente' }; avisa(s, 'loja:' + p.loja, 'Devolva ' + rs(p.total), 'Pedido #' + p.num + '. Faça a devolução no app do seu banco.', '/g/pedido/' + p.id, t); }
+}
 export function recusa(s: Estado, id: string, motivo: string, esgotados: string[], t: number) {
-  const p = P(s, id); exige(p.status === 'aguardando_loja', 'Este pedido já foi respondido.'); devolve(s, p, 'recusado', motivo, t);
-  mov(s, { loja: p.loja, tipo: 'taxa', ref: '#' + p.num, desc: 'Pix do pedido recusado', valor: -s.config.pixCusto, em: t, libera: t }); vupt(s, 'Tarifa cobrada da loja', '#' + p.num, s.config.pixCusto, t);
+  const p = P(s, id); exige(p.status === 'aguardando_loja' || p.status === 'aguardando_pix', 'Este pedido já foi respondido.'); encerra(s, p, 'recusado', motivo, t, !!p.t.aguardando_loja);
   for (const id of esgotados) { const x = s.produtos.find(q => q.id === id && q.loja === p.loja); if (x) x.ativo = false; }
-  avisa(s, p.uid, 'Devolvemos ' + rs(p.total), L(s, p.loja).nome + ' não conseguiu aceitar o pedido.', '/pedido/' + p.id, t);
+  avisa(s, p.uid, 'A loja não aceitou o pedido', p.devolucao ? L(s, p.loja).nome + ' vai devolver ' + rs(p.total) + ' para você.' : 'Não faça o Pix deste pedido.', '/pedido/' + p.id, t);
 }
 function ignora(s: Estado, p: Pedido, t: number) {
-  const l = L(s, p.loja); devolve(s, p, 'ignorado', 'A loja não respondeu a tempo.', t);
-  l.ignorados = l.ignorados.filter(x => x > t - s.config.ignoradosDias * DIA); l.ignorados.push(t); l.devendo += s.config.pixCusto;
-  avisa(s, p.uid, 'Devolvemos ' + rs(p.total), l.nome + ' não respondeu a tempo.', '/pedido/' + p.id, t);
-  if (l.ignorados.length >= 2) { l.bloqueada = true; registra(s, 'Sistema', 'Bloqueou a loja por 2 pedidos ignorados', l.nome, t); avisa(s, 'loja:' + l.id, 'Loja bloqueada', 'Foram 2 pedidos sem resposta. Pague as taxas e peça autorização.', '/g', t); avisa(s, 'admin', l.nome + ' foi bloqueada', '2 pedidos ignorados.', '/a/loja/' + l.id, t); }
+  const l = L(s, p.loja); encerra(s, p, 'ignorado', 'A loja não respondeu a tempo', t, true);
+  l.ignorados = l.ignorados.filter(x => x > t - s.config.ignoradosDias * DIA); l.ignorados.push(t);
+  avisa(s, p.uid, 'A loja não respondeu', l.nome + ' deve devolver ' + rs(p.total) + ' para você.', '/pedido/' + p.id, t);
+  if (l.ignorados.length >= 2) { l.bloqueada = true; registra(s, 'Sistema', 'Bloqueou a loja por 2 pedidos ignorados', l.nome, t); avisa(s, 'loja:' + l.id, 'Loja bloqueada', 'Foram 2 pedidos sem resposta. Peça a autorização da VUPT.', '/g', t); avisa(s, 'admin', l.nome + ' foi bloqueada', '2 pedidos ignorados.', '/a/loja/' + l.id, t); }
   else { l.fechadaAte = meiaNoite(t); registra(s, 'Sistema', 'Fechou a loja até amanhã', l.nome, t); avisa(s, 'loja:' + l.id, 'Sua loja fechou por hoje', 'O pedido #' + p.num + ' ficou sem resposta.', '/g', t); }
 }
-export function cancelaCliente(s: Estado, id: string, motivo: string, t: number) { const p = P(s, id); if (p.status === 'aguardando_pix') { vai(p, 'cancelado', t); p.motivo = motivo; mexe(s, p.itens, 1); return; } exige(p.status === 'aguardando_loja', 'A loja já aceitou. Fale com ela ou abra uma reclamação.'); devolve(s, p, 'cancelado', motivo, t); avisa(s, 'loja:' + p.loja, 'Pedido #' + p.num + ' cancelado', 'O cliente desistiu antes de você aceitar.', '/g/pedido/' + p.id, t); }
-export function pronto(s: Estado, id: string, t: number) { const p = P(s, id); exige(p.status === 'preparo', 'Este pedido não está em preparo.'); vai(p, 'pronto', t); avisa(s, p.uid, p.modo === 'retirada' ? 'Pode retirar suas compras' : 'Seu pedido está pronto', L(s, p.loja).nome, '/pedido/' + p.id, t); if (p.modo === 'vupt') avisa(s, 'entregas', 'Corrida #' + p.num, L(s, p.loja).nome + ' para ' + p.endereco, '/e/corrida/' + p.id, t); }
-export function saiu(s: Estado, id: string, entregador: string | undefined, t: number) { const p = P(s, id); exige(p.status === 'pronto' && p.modo !== 'retirada', 'O pedido ainda não está pronto para sair.'); if (p.modo === 'vupt') { exige(entregador, 'Escolha o entregador.'); p.entregador = entregador; } vai(p, 'caminho', t); avisa(s, p.uid, 'Seu pedido saiu para entrega', L(s, p.loja).nome, '/pedido/' + p.id, t); }
+export function cancelaCliente(s: Estado, id: string, motivo: string, t: number) { const p = P(s, id); if (p.status === 'aguardando_pix') { encerra(s, p, 'cancelado', motivo, t, false); return; } exige(p.status === 'aguardando_loja', 'A loja já aceitou. Fale com ela ou abra uma reclamação.'); encerra(s, p, 'cancelado', motivo, t, !p.naoAchou); avisa(s, 'loja:' + p.loja, 'Pedido #' + p.num + ' cancelado', 'O cliente desistiu antes de você aceitar.', '/g/pedido/' + p.id, t); }
+export function pronto(s: Estado, id: string, t: number) { const p = P(s, id); exige(p.status === 'preparo', 'Este pedido não está em preparo.'); vai(p, 'pronto', t); avisa(s, p.uid, p.modo === 'retirada' ? 'Pode retirar suas compras' : 'Seu pedido está pronto', L(s, p.loja).nome, '/pedido/' + p.id, t); }
+export function saiu(s: Estado, id: string, t: number) { const p = P(s, id); exige(p.status === 'pronto' && p.modo !== 'retirada', 'O pedido ainda não está pronto para sair.'); if (p.modo === 'vupt') exige(p.corrida?.st === 'recebida', 'Falta o entregador confirmar que recebeu o frete.'); vai(p, 'caminho', t); avisa(s, p.uid, 'Seu pedido saiu para entrega', L(s, p.loja).nome, '/pedido/' + p.id, t); }
+
+/* ---------- mototáxi: a loja paga o frete direto ao entregador ---------- */
+const E = (s: Estado, id: string) => { const e = s.entregadores.find(x => x.id === id); exige(e, 'Entregador não encontrado.'); return e!; };
+const avisaEnt = (s: Estado, ent: string | undefined, tt: string, tx: string, p: Pedido, t: number) => { for (const m of s.pessoas) if (m.papel === 'entregador' && (!ent || m.ent === ent)) avisa(s, m.id, tt, tx, '/t/corrida/' + p.id, t); };
+export function pedeMoto(s: Estado, id: string, t: number) { const p = P(s, id); exige(p.modo === 'vupt' && ['preparo', 'pronto'].includes(p.status), 'Este pedido não precisa de mototáxi agora.'); exige(!p.corrida, 'O mototáxi já foi solicitado.'); p.corrida = { st: 'pedida', em: t, recusas: [] }; const x = L(s, p.loja).nome + ' para ' + p.endereco + ', ' + rs(p.frete); avisa(s, 'entregas', 'Corrida #' + p.num, x, '/e/corrida/' + p.id, t); avisaEnt(s, undefined, 'Corrida nova', x, p, t); }
+const corrida = (p: Pedido, st: Corrida['st'], msg: string) => { exige(p.corrida?.st === st && ['preparo', 'pronto'].includes(p.status), msg); return p.corrida!; };
+export function aceitaCorrida(s: Estado, id: string, ent: string, t: number) { const p = P(s, id), c = corrida(p, 'pedida', 'Esta corrida já foi aceita.'), e = E(s, ent); exige(e.situacao === 'livre', 'Este entregador está de folga.'); exige(e.pix, 'Falta a chave Pix do entregador.'); c.st = 'aceita'; p.entregador = ent; avisa(s, 'loja:' + p.loja, e.nome + ' aceitou a corrida', 'Pague ' + rs(p.frete) + ' no Pix dele.', '/g/pedido/' + p.id, t); avisaEnt(s, ent, 'Corrida #' + p.num + ' é sua', 'Espere o Pix da loja antes de buscar.', p, t); }
+export function recusaCorrida(s: Estado, id: string, ent: string, t: number) { const p = P(s, id), c = corrida(p, 'pedida', 'Esta corrida já foi aceita.'); if (!c.recusas.includes(ent)) c.recusas.push(ent); if (s.entregadores.filter(e => e.situacao === 'livre').every(e => c.recusas.includes(e.id))) { avisa(s, 'loja:' + p.loja, 'Ninguém aceitou a corrida ainda', 'Pedido #' + p.num + '. A coordenação foi avisada.', '/g/pedido/' + p.id, t); avisa(s, 'entregas', 'Corrida #' + p.num + ' sem entregador', 'Todos recusaram.', '/e/corrida/' + p.id, t); } }
+/** Só antes de a loja pagar: depois do Pix, a troca vira ocorrência. */
+export function soltaCorrida(s: Estado, id: string, t: number) { const p = P(s, id), c = corrida(p, 'aceita', 'A loja já pagou o frete. Registre um problema.'); c.st = 'pedida'; c.naoCaiu = undefined; if (p.entregador) c.recusas.push(p.entregador); p.entregador = undefined; avisa(s, 'loja:' + p.loja, 'O entregador desistiu', 'Estamos buscando outro. Não pague ainda.', '/g/pedido/' + p.id, t); }
+export function pagouFrete(s: Estado, id: string, t: number) { const p = P(s, id), c = corrida(p, 'aceita', 'Ainda não há entregador para pagar.'); c.st = 'paga'; c.naoCaiu = undefined; avisaEnt(s, p.entregador, 'A loja pagou o frete', 'Confira ' + rs(p.frete) + ' na sua conta e confirme.', p, t); avisa(s, 'entregas', 'Frete do #' + p.num + ' pago', 'Falta o entregador confirmar.', '/e/corrida/' + p.id, t); }
+export function recebeuFrete(s: Estado, id: string, sim: boolean, t: number) { const p = P(s, id), c = corrida(p, 'paga', 'A loja ainda não avisou o pagamento.'); if (sim) c.st = 'recebida'; else { c.st = 'aceita'; c.naoCaiu = true; } avisa(s, 'loja:' + p.loja, sim ? 'O entregador recebeu o frete' : 'O frete do #' + p.num + ' não caiu', sim ? 'Ele já pode buscar o pedido.' : 'Confira o Pix no seu banco.', '/g/pedido/' + p.id, t); }
 export function conclui(s: Estado, id: string, codigo: string | null, t: number) {
   const p = P(s, id); exige(p.status === (p.modo === 'retirada' ? 'pronto' : 'caminho'), 'Este pedido ainda não pode ser concluído.');
   if (p.modo !== 'vupt') exige((codigo || '').trim() === p.codigo, 'Código errado. Peça os 4 números ao cliente.');
-  vai(p, 'concluido', t); mov(s, { loja: p.loja, tipo: 'venda', ref: '#' + p.num, desc: 'Pedido de ' + p.nome, valor: liquido(p), em: t, libera: t + s.config.saqueHoras * HORA }); retem(s, p);
-  vupt(s, 'Taxa por pedido', '#' + p.num, p.fixa, t); vupt(s, s.config.pct + '% dos produtos', '#' + p.num, p.pct, t);
-  if (p.modo === 'vupt') vupt(s, 'Parte da entrega', '#' + p.num, s.lugares.find(g => g.id === p.lugar)?.vupt || 0, t);
+  vai(p, 'concluido', t);
   avisa(s, p.uid, 'Pedido entregue', 'Conte como foi.', '/pedido/' + p.id, t);
 }
 export function reclama(s: Estado, id: string, motivo: string, texto: string, valor: number, t: number) {
   const p = P(s, id); exige(['caminho', 'concluido', 'preparo', 'pronto'].includes(p.status), 'Este pedido não aceita reclamação.'); exige(!p.reclamacao, 'Já existe uma reclamação neste pedido.'); exige(valor > 0 && valor <= p.total, 'Valor inválido.');
-  p.reclamacao = { motivo, texto, valor, em: t, status: 'aberta' }; retem(s, p); avisa(s, 'loja:' + p.loja, 'Reclamação no #' + p.num, motivo, '/g/pedido/' + p.id, t); avisa(s, 'admin', 'Reclamação no #' + p.num, motivo, '/a/pedido/' + p.id, t);
+  p.reclamacao = { motivo, texto, valor, em: t, status: 'aberta' }; avisa(s, 'loja:' + p.loja, 'Reclamação no #' + p.num, motivo, '/g/pedido/' + p.id, t); avisa(s, 'admin', 'Reclamação no #' + p.num, motivo, '/a/pedido/' + p.id, t);
 }
-const retem = (s: Estado, p: Pedido) => { const m = s.movs.find(x => x.tipo === 'venda' && x.loja === p.loja && x.ref === '#' + p.num); if (m) m.retido = p.reclamacao?.status === 'aberta' ? p.reclamacao.valor : 0; };
-export function decide(s: Estado, id: string, a: { devolver: number; responsavel: string; quem: string }, t: number) {
-  const p = P(s, id), r = p.reclamacao; exige(r?.status === 'aberta', 'Não há reclamação aberta.'); exige(a.devolver >= 0 && a.devolver <= p.total, 'Valor inválido.');
-  r!.status = 'resolvida'; r!.devolvido = a.devolver; r!.responsavel = a.responsavel; r!.decisao = a.devolver ? 'Devolvemos ' + rs(a.devolver) : 'Encerrada sem devolução'; retem(s, p);
-  if (a.devolver) { if (a.responsavel === 'Loja') mov(s, { loja: p.loja, tipo: 'reembolso', ref: '#' + p.num, desc: 'Devolução ao cliente', valor: -a.devolver, em: t, libera: t }); else vupt(s, 'Devolução por conta de ' + a.responsavel, '#' + p.num, -a.devolver, t); }
-  registra(s, a.quem, r!.decisao!, 'Pedido #' + p.num, t); avisa(s, p.uid, 'Sua reclamação foi decidida', r!.decisao!, '/pedido/' + p.id, t); avisa(s, 'loja:' + p.loja, 'Reclamação do #' + p.num + ' encerrada', r!.decisao! + '. Responsável: ' + a.responsavel, '/g/pedido/' + p.id, t);
+/** A administração decide se há devolução. Quem recebeu o dinheiro devolve: a loja ou, no frete, o entregador. */
+export function decide(s: Estado, id: string, a: { devolver: number; responsavel: 'Loja' | 'Entregador'; quem: string }, t: number) {
+  const p = P(s, id), r = p.reclamacao; exige(r?.status === 'aberta', 'Não há reclamação aberta.'); exige(a.devolver >= 0 && a.devolver <= (a.responsavel === 'Entregador' ? p.frete : p.total), a.responsavel === 'Entregador' ? 'O entregador só recebeu o frete.' : 'Valor inválido.');
+  r!.status = 'resolvida'; r!.devolvido = a.devolver; r!.responsavel = a.responsavel; r!.decisao = a.devolver ? a.responsavel + ' deve devolver ' + rs(a.devolver) : 'Encerrada sem devolução';
+  if (a.devolver) { p.devolucao = { valor: a.devolver, motivo: r!.motivo, quem: a.responsavel, em: t, status: 'pendente' }; if (p.fatura && a.responsavel === 'Loja') { const f = s.faturas.find(x => x.id === p.fatura); if (f?.plano === 'porcentagem') L(s, p.loja).credito += pctDe(Math.min(a.devolver, p.produtos - p.desconto), f.pct); } }
+  registra(s, a.quem, r!.decisao!, 'Pedido #' + p.num, t); avisa(s, p.uid, 'Sua reclamação foi decidida', r!.decisao!, '/pedido/' + p.id, t); avisa(s, a.responsavel === 'Loja' || !a.devolver ? 'loja:' + p.loja : 'entregas', 'Reclamação do #' + p.num + ' encerrada', r!.decisao!, a.responsavel === 'Loja' || !a.devolver ? '/g/pedido/' + p.id : '/e/corrida/' + p.id, t);
 }
-/** Roda a cada segundo: vence Pix e pedidos sem resposta. Devolve true se mudou algo. */
+export function devolveu(s: Estado, id: string, t: number) { const p = P(s, id), d = p.devolucao; exige(d?.status === 'pendente', 'Não há devolução pendente.'); d!.status = 'feita'; d!.feitaEm = t; d!.naoCaiu = undefined; avisa(s, p.uid, 'Devolveram ' + rs(d!.valor), 'Confira na sua conta e confirme.', '/pedido/' + p.id, t); }
+export function devolucaoCaiu(s: Estado, id: string, sim: boolean, t: number) { const p = P(s, id), d = p.devolucao; exige(d?.status === 'feita', 'Ainda não avisaram a devolução.'); if (sim) { d!.status = 'confirmada'; return; } d!.status = 'pendente'; d!.naoCaiu = true; if (d!.quem === 'Loja') avisa(s, 'loja:' + p.loja, 'A devolução do #' + p.num + ' não caiu', 'Confira o Pix no seu banco.', '/g/pedido/' + p.id, t); avisa(s, 'admin', 'Devolução do #' + p.num + ' não caiu', d!.quem + ' avisou, mas o cliente não recebeu.', '/a/devolucoes', t); }
+
+/* ---------- plano: a única cobrança do VUPT ---------- */
+export const nomePlano = (p: Plano) => p === 'fixo' ? 'Fixo' : 'Porcentagem';
+/** Prévia do mês aberto, com a mesma conta do fechamento. */
+export function previa(s: Estado, l: Loja, de = l.apurado, ate = Infinity) {
+  const ped = s.pedidos.filter(p => p.loja === l.id && p.status === 'concluido' && !p.fatura && p.t.concluido! < ate), base = ped.reduce((a, p) => a + contabil(p), 0);
+  const cheio = l.plano === 'fixo' ? s.config.mensalidade : pctDe(base, s.config.pct), gratis = l.plano === 'fixo' && l.gratisAte > de, credito = l.plano === 'porcentagem' ? Math.min(l.credito, cheio) : 0;
+  return { ped, base, gratis, credito, valor: gratis ? 0 : cheio - credito };
+}
+const vencimento = (s: Estado, ate: number) => { const d = new Date(ate); d.setDate(s.config.venceDia); d.setHours(9, 0, 0, 0); return d.getTime(); };
+function fecha(s: Estado, l: Loja, t: number) {
+  const ate = mes(l.apurado, 1), x = previa(s, l, l.apurado, ate), f: Fatura = { id: nid(s), loja: l.id, plano: l.plano, de: l.apurado, ate, base: x.base, pct: l.plano === 'porcentagem' ? s.config.pct : 0, credito: x.credito, valor: x.valor, vence: vencimento(s, ate), status: x.valor ? 'aberta' : 'isenta', pedidos: x.ped.length };
+  x.ped.forEach(p => { p.fatura = f.id; }); l.credito -= x.credito; s.faturas.unshift(f); l.apurado = ate; if (l.planoNovo) { l.plano = l.planoNovo; l.planoNovo = undefined; }
+  avisa(s, 'loja:' + l.id, f.valor ? 'Fatura de ' + rs(f.valor) : 'Nada a pagar este mês', f.valor ? 'A cobrança é automática no dia ' + s.config.venceDia + '.' : 'O mês fechou sem cobrança.', '/g/fatura/' + f.id, t);
+}
+export const atrasada = (s: Estado, f: Fatura, t: number) => ['aberta', 'recusada'].includes(f.status) && f.vence <= t;
+function quita(s: Estado, f: Fatura, como: string, t: number) { f.status = 'paga'; f.pagaEm = t; f.como = como; const l = L(s, f.loja); if (l.pausaPor === 'fatura' && !s.faturas.some(x => x.loja === l.id && atrasada(s, x, t))) { l.status = 'ativa'; l.pausaPor = undefined; } avisa(s, 'loja:' + l.id, 'Plano pago', rs(f.valor) + ' por ' + como + '.', '/g/fatura/' + f.id, t); }
+const FORMA: Record<Forma, string> = { cartao: 'cartão', pixauto: 'Pix Automático' };
+export function pagaFatura(s: Estado, id: string, t: number) { const f = s.faturas.find(x => x.id === id)!; exige(f && ['aberta', 'recusada'].includes(f.status), 'Esta fatura já foi resolvida.'); quita(s, f, 'Pix avulso', t); }
+/** Cadastrar ou trocar a forma já tenta de novo o que ficou atrasado. */
+export function defineCobranca(s: Estado, loja: string, forma: Forma, t: number, recusa = false) { const l = L(s, loja); l.cobranca = { forma, recusa: recusa || undefined }; if (!recusa) for (const f of s.faturas) if (f.loja === loja && atrasada(s, f, t)) quita(s, f, FORMA[forma], t); }
+/** A troca vale no próximo mês, para cada mês ter uma conta só. */
+export function trocaPlano(s: Estado, loja: string, plano: Plano, quem: string, t: number) { const l = L(s, loja); l.planoNovo = plano === l.plano ? undefined : plano; registra(s, quem, l.planoNovo ? 'Mudou o plano para ' + nomePlano(plano) + ' no próximo mês' : 'Manteve o plano ' + nomePlano(plano), l.nome, t); }
+
+/** Roda a cada segundo: vence Pix, pedidos sem resposta, fecha o mês e cobra o plano. Devolve true se mudou algo. */
 export function relogio(s: Estado, t: number): boolean {
   let m = false;
-  for (const p of [...s.pedidos].reverse()) { if (p.prazo > t) continue; if (p.status === 'aguardando_pix') { vai(p, 'pix_vencido', p.prazo); mexe(s, p.itens, 1); m = true; } else if (p.status === 'aguardando_loja') { ignora(s, p, p.prazo); m = true; } }
-  for (const l of s.lojas) { // um pedido ignorado: a taxa sai do saldo quando a loja volta
-    if (!l.bloqueada && l.devendo && l.fechadaAte && l.fechadaAte <= t) { mov(s, { loja: l.id, tipo: 'taxa', ref: 'Ignorado', desc: 'Pix do pedido sem resposta', valor: -l.devendo, em: l.fechadaAte, libera: l.fechadaAte }); vupt(s, 'Tarifa cobrada da loja', l.nome, l.devendo, l.fechadaAte); l.devendo = 0; l.fechadaAte = 0; m = true; }
-    const vence = l.pagoAte || l.gratisAte; if (l.status === 'ativa' && vence < t) { const c = s.config.mensalidade; if (saldo(s, l.id, t).livre >= c) pagaMensalidade(s, l.id, 'saldo', t); else { l.status = 'pausada'; avisa(s, 'loja:' + l.id, 'Mensalidade atrasada', 'Pague ' + rs(c) + ' para voltar a receber pedidos.', '/g', t); } m = true; }
+  for (const p of [...s.pedidos].reverse()) { if (p.prazo > t) continue; if (p.status === 'aguardando_pix') { encerra(s, p, 'pix_vencido', 'O tempo para pagar acabou', p.prazo, false); m = true; } else if (p.status === 'aguardando_loja') { if (p.naoAchou) semPix(s, p, p.prazo); else ignora(s, p, p.prazo); m = true; } }
+  for (const l of s.lojas) {
+    if (l.fechadaAte && l.fechadaAte <= t) { l.fechadaAte = 0; m = true; }
+    while (mes(l.apurado, 1) <= t) { fecha(s, l, mes(l.apurado, 1)); m = true; }
   }
+  for (const f of [...s.faturas].reverse()) if (f.status === 'aberta' && f.vence <= t) { const l = L(s, f.loja), c = l.cobranca; if (c.forma && !c.recusa) quita(s, f, FORMA[c.forma], f.vence); else { f.status = 'recusada'; avisa(s, 'loja:' + l.id, c.forma ? 'A cobrança do plano foi recusada' : 'Falta cadastrar a cobrança', 'Regularize ' + rs(f.valor) + ' em até ' + s.config.tolerancia + ' dias.', '/g/plano', f.vence); avisa(s, 'admin', l.nome + ' com plano em atraso', rs(f.valor), '/a/planos', f.vence); } m = true; }
+  for (const f of s.faturas) if (f.status === 'recusada' && f.vence + s.config.tolerancia * DIA <= t) { const l = L(s, f.loja); if (l.status === 'ativa') { l.status = 'pausada'; l.pausaPor = 'fatura'; avisa(s, 'loja:' + l.id, 'Loja fora do ar', 'O plano está atrasado.', '/g', t); m = true; } }
   return m;
 }
-export function pagaTaxas(s: Estado, loja: string, como: 'pix' | 'saldo', t: number) { const l = L(s, loja); exige(l.devendo > 0, 'Não há taxa para pagar.'); if (como === 'saldo') { exige(saldo(s, loja, t).livre >= l.devendo, 'O saldo disponível não cobre as taxas.'); mov(s, { loja, tipo: 'taxa', ref: 'Desbloqueio', desc: 'Taxas de pedidos ignorados', valor: -l.devendo, em: t, libera: t }); } vupt(s, 'Tarifa cobrada da loja', l.nome, l.devendo, t); l.devendo = 0; avisa(s, 'admin', l.nome + ' pagou as taxas', 'Falta autorizar a reabertura.', '/a/loja/' + l.id, t); }
-export function autoriza(s: Estado, loja: string, quem: string, t: number) { const l = L(s, loja); exige(l.bloqueada, 'A loja não está bloqueada.'); exige(!l.devendo, 'A loja ainda não pagou as taxas.'); l.bloqueada = false; l.ignorados = []; l.fechadaAte = 0; l.apelo = undefined; registra(s, quem, 'Autorizou a reabertura', l.nome, t); avisa(s, 'loja:' + l.id, 'Loja liberada', 'Você já pode receber pedidos.', '/g', t); }
-export function pagaMensalidade(s: Estado, loja: string, como: 'pix' | 'saldo', t: number) { const l = L(s, loja), c = s.config.mensalidade; if (como === 'saldo') { exige(saldo(s, loja, t).livre >= c, 'O saldo disponível não cobre a mensalidade.'); mov(s, { loja, tipo: 'taxa', ref: 'Mensalidade', desc: 'Mensalidade VUPT', valor: -c, em: t, libera: t }); } vupt(s, 'Mensalidade', l.nome, c, t); const base = Math.max(t, l.pagoAte || l.gratisAte); const d = new Date(base); d.setMonth(d.getMonth() + 1); l.pagoAte = d.getTime(); if (l.status === 'pausada') l.status = 'ativa'; }
-export function saca(s: Estado, loja: string, valor: number, m: Membro, t: number) { const l = L(s, loja); exige(m.papel === 'dono' && m.loja === loja, 'Só o dono da loja pode sacar.'); exige(l.pix, 'Cadastre a chave Pix antes.'); exige(valor >= s.config.saqueMin, 'O saque mínimo é ' + rs(s.config.saqueMin) + '.'); exige(valor <= saldo(s, loja, t).livre, 'O valor passa do saldo disponível.'); mov(s, { loja, tipo: 'saque', ref: 'Saque', desc: 'Pix para ' + l.titular, valor: -valor, em: t, libera: t }); registra(s, m.nome, 'Sacou ' + rs(valor), l.nome, t); }
+export function autoriza(s: Estado, loja: string, quem: string, t: number) { const l = L(s, loja); exige(l.bloqueada, 'A loja não está bloqueada.'); l.bloqueada = false; l.motivoBloqueio = undefined; l.ignorados = []; l.fechadaAte = 0; l.apelo = undefined; registra(s, quem, 'Autorizou a reabertura', l.nome, t); avisa(s, 'loja:' + l.id, 'Loja liberada', 'Você já pode receber pedidos.', '/g', t); }
+
+/** Quebrou a regra: sai do ar até a VUPT autorizar. Pedidos em andamento seguem. */
+export function bloqueia(s: Estado, loja: string, motivo: string, quem: string, t: number) { const l = L(s, loja); exige(!l.bloqueada, 'A loja já está bloqueada.'); exige(motivo.trim(), 'Diga o motivo.'); l.bloqueada = true; l.motivoBloqueio = motivo.trim(); registra(s, quem, 'Bloqueou a loja: ' + motivo.trim(), l.nome, t); avisa(s, 'loja:' + l.id, 'Loja bloqueada', motivo.trim(), '/g', t); }
+/** Cadastro completo entra no ar na hora, sem ninguém aprovar. */
+export function faltaCadastro(c: { nome: string; doc: boolean; fone: string; endereco: string; pix: boolean; cobranca: boolean; aceite: boolean }): string[] { return ([[c.nome.trim().length > 2, 'Nome da loja'], [c.doc, 'CPF ou CNPJ'], [c.fone.replace(/\D/g, '').length >= 10, 'WhatsApp'], [c.endereco.trim().length > 3, 'Endereço'], [c.pix, 'Chave Pix'], [c.cobranca, 'Cartão ou Pix Automático'], [c.aceite, 'Aceite das regras']] as [boolean, string][]).filter(x => !x[0]).map(x => x[1]); }
+export function abreLoja(s: Estado, l: Loja, uid: string, t: number) { exige(!s.lojas.some(x => x.id === l.id), 'Este endereço já existe.'); l.status = 'ativa'; l.aberta = false; l.desde = t; l.apurado = mes(t); const g = new Date(t); g.setMonth(g.getMonth() + s.config.mesesGratis); l.gratisAte = g.getTime(); s.lojas.push(l); const y = s.pessoas.find(p => p.id === uid); exige(y, 'Entre na sua conta.'); y!.loja = l.id; y!.papel = 'dono'; registra(s, 'Sistema', 'Aprovou o cadastro automaticamente', l.nome, t); avisa(s, 'admin', l.nome + ' entrou no VUPT', 'Cadastro completo, aprovado na hora.', '/a/loja/' + l.id, t); avisa(s, 'loja:' + l.id, 'Sua loja está aprovada', 'Cadastre os produtos e abra a loja.', '/g', t); }
+
+/* ---------- vitrine do dia ---------- */
+export const noAr = (s: Estado, t: number, loja?: string) => s.vitrines.filter(v => v.em + DIA > t && (!loja || v.loja === loja) && s.lojas.some(l => l.id === v.loja && l.status === 'ativa' && !l.bloqueada));
+export function publica(s: Estado, v: Omit<Vitrine, 'id' | 'em' | 'vistas' | 'toques'>, t: number) { exige(v.foto || v.arte, 'Escolha uma foto ou um produto.'); if (v.pid) exige(s.produtos.some(p => p.id === v.pid && p.loja === v.loja), 'Marque um produto da sua loja.'); exige(noAr(s, t, v.loja).length < 10, 'São até 10 publicações por dia.'); s.vitrines = s.vitrines.filter(x => x.em + 7 * DIA > t); s.vitrines.forEach(x => { if (x.em + DIA < t) x.foto = undefined; }); s.vitrines.unshift({ ...v, id: nid(s), em: t, vistas: 0, toques: 0 }); }
 
 /* ---------- entregas ---------- */
-/** Parte da equipe de motos nas entregas concluídas, menos o que já foi repassado. */
-export function aRepassar(s: Estado) { const c = s.pedidos.filter(p => p.modo === 'vupt' && p.status === 'concluido'); return { valor: c.reduce((a, p) => a + p.frete, 0) - s.vuptMovs.filter(m => m.desc === 'Parte da entrega').reduce((a, m) => a + m.valor, 0) - s.repasses.reduce((a, r) => a + r.valor, 0), corridas: c.length - s.repasses.reduce((a, r) => a + r.corridas, 0) }; }
-export function repassa(s: Estado, quem: string, t: number) { const r = aRepassar(s); exige(r.valor > 0, 'Não há nada para repassar.'); s.repasses.unshift({ id: nid(s), valor: r.valor, corridas: r.corridas, em: t }); registra(s, quem, 'Repassou ' + rs(r.valor), 'Equipe de entregas', t); avisa(s, 'entregas', 'Repasse de ' + rs(r.valor), r.corridas + ' corridas.', '/e/historico', t); }
-/** Entrega que não deu certo: volta para a mesa do coordenador e a administração decide o dinheiro. */
+/** Entrega que não deu certo: volta para a mesa do coordenador e da administração. */
 export function ocorre(s: Estado, id: string, motivo: string, texto: string, t: number) { const p = P(s, id); exige(p.modo === 'vupt', 'Só entregas VUPT têm ocorrência.'); exige(!s.ocorrencias.some(o => o.pedido === id && o.status === 'aberta'), 'Já existe uma ocorrência aberta.'); s.ocorrencias.unshift({ id: nid(s), pedido: id, motivo, texto, em: t, status: 'aberta' }); avisa(s, 'admin', 'Ocorrência no #' + p.num, motivo, '/a/ocorrencias', t); avisa(s, 'loja:' + p.loja, 'Problema na entrega do #' + p.num, motivo, '/g/pedido/' + id, t); }
 export function resolve(s: Estado, id: string, decisao: string, quem: string, t: number) { const o = s.ocorrencias.find(x => x.id === id); exige(o?.status === 'aberta', 'Esta ocorrência já foi resolvida.'); exige(decisao.trim(), 'Escreva a decisão.'); o!.status = 'resolvida'; o!.decisao = decisao.trim(); registra(s, quem, 'Resolveu ocorrência: ' + decisao.trim(), 'Pedido #' + P(s, o!.pedido).num, t); avisa(s, 'entregas', 'Ocorrência resolvida', decisao.trim(), '/e/ocorrencias', t); }
 
@@ -181,5 +242,5 @@ export function decideVenda(s: Estado, id: string, sim: boolean) { const v = s.v
 
 /* ---------- quem pode o quê ---------- */
 export const PERMISSOES = [['pedidos', 'Atender pedidos'], ['vender', 'Vender no balcão'], ['desconto', 'Dar desconto'], ['cancelar', 'Cancelar venda sem pedir'], ['produtos', 'Mudar produtos'], ['financeiro', 'Ver financeiro'], ['loja', 'Mudar a loja'], ['equipe', 'Mudar a equipe']];
-export const pode = (m: Membro | null | undefined, o: string) => !!m && m.ativo && (m.papel === 'admin' || m.papel === 'dono' ? true : o === 'saque' ? false : m.papel === 'gerente' ? true : m.pode.includes(o));
-export const vaiPara = (m: Membro): string => m.papel === 'coordenador' ? '/e' : ['admin', 'atendimento', 'financeiro'].includes(m.papel) ? '/a' : m.loja ? '/g' : '/';
+export const pode = (m: Membro | null | undefined, o: string) => !!m && m.ativo && (m.papel === 'admin' || m.papel === 'dono' ? true : o === 'plano' ? false : m.papel === 'gerente' ? true : m.pode.includes(o));
+export const vaiPara = (m: Membro): string => m.papel === 'coordenador' ? '/e' : m.papel === 'entregador' ? '/t' : ['admin', 'atendimento', 'financeiro'].includes(m.papel) ? '/a' : m.loja ? '/g' : '/';

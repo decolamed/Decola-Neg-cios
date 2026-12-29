@@ -2,7 +2,7 @@
 import { useSyncExternalStore, useEffect, useState } from 'react';
 import { type Estado, type Membro, type Loja, relogio, Erro, pode, DIA } from './nucleo';
 import { exemplo } from './exemplo';
-const CH = 'vupt-demo-2';
+const CH = 'vupt-demo-3';
 let mem: Estado; const ouvintes = new Set<() => void>();
 const ler = (): Estado | null => { try { const t = localStorage.getItem(CH); return t ? JSON.parse(t) : null; } catch { return null; } };
 const gravar = () => { try { localStorage.setItem(CH, JSON.stringify(mem)); } catch { recado('Este aparelho está sem espaço. As últimas mudanças somem ao fechar.', true); } };

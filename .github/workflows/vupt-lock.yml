@@ -4,7 +4,7 @@ on: { push: { branches: [vupt-lock] } }
 permissions: {}
 jobs:
   gera: # roda código de pacotes do npm: só pode ler o repositório, que já é público
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: { contents: read }
     steps:
@@ -20,7 +20,7 @@ jobs:
   devolve: # grava os dois arquivos só na branch vupt-lock e não executa nada do npm
     needs: gera
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write }
     steps:

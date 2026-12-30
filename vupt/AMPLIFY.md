@@ -13,6 +13,7 @@ O mesmo código monta dois apps:
 |---|---|
 | `amplify.jsonc` | Montagem do site e login (e-mail e senha, com confirmação do e-mail) |
 | `vite.amplify.config.ts` | A mesma montagem do app, com o endereço do servidor |
+| `sem-busca.ts` | Pede aos buscadores que não mostrem o site do Amplify |
 | `migrations/` | Tabelas, isolamento, regras de pedido, loja, plano, sincronização e ficha dos arquivos |
 | `src/nucleo.ts` | As regras. Com servidor, cada uma também anota a ação equivalente (`nota`) |
 | `src/nuvem/ponte.ts` | Linhas do banco viram o estado das telas; o que mudou vira ação |
@@ -32,6 +33,13 @@ for f in migrations/*.sql; do psql -1 -v ON_ERROR_STOP=1 -d vupt_teste -f "$f"; 
 psql -d vupt_teste -f testes/nuvem/isolamento.sql
 bash testes/nuvem/disputa.sh
 npx esbuild testes/nuvem/sincronia.teste.ts --bundle --platform=node --format=esm --outfile=/tmp/s.mjs && node /tmp/s.mjs
+```
+
+As versões, a proteção contra buscadores e o roteiro da AWS (com uma AWS de mentira, sem acesso à conta):
+
+```bash
+npx tsx testes/nuvem/montagem.teste.ts
+bash testes/nuvem/roteiro.sh
 ```
 
 O app inteiro no navegador (`testes/nuvem/app.py`, com Playwright) precisa de uma montagem em que `src/nuvem/sdk.ts` é trocado por `testes/nuvem/sdk.teste.ts`, e de `testes/nuvem/servidor.mjs`, que imita o login e a API do Amplify:
@@ -61,6 +69,8 @@ git clone -b vupt-amplify https://github.com/decolamed/decola-neg-cios vupt-test
 
 O roteiro confere conta, usuário, região e branch antes de criar qualquer coisa, envia só para `preview`, testa com duas contas descartáveis e as apaga. Para atualizar depois: `cd vupt-teste && git pull && bash vupt/preview-aws.sh`.
 
+Se um envio parar no meio e deixar o app criado, o roteiro não continua sozinho: confira o app no console e rode `bash vupt/preview-aws.sh --retomar`.
+
 `deploy -e production` só com autorização. Não use `--allow-destroy`: ele apaga o banco de todos os ambientes.
 
 Se o repositório já for privado, o `git clone` pede acesso do GitHub no CloudShell.
@@ -70,6 +80,30 @@ O primeiro administrador entra à mão, depois de criar a conta no app e confirm
 ```bash
 aws amplifygen3 backend user get --env preview --email SEU_EMAIL --output json   # confira EmailVerified e copie o Id
 aws amplifygen3 db query "insert into public.equipe_vupt(usuario, papel) values ('ID', 'admin')" --env preview
+```
+
+## Registros (logs)
+
+O único gasto fora do plano. O Amplify liga os do banco em 100% e guarda para sempre. O roteiro baixa para 10%, guarda 7 dias e deixa os de acesso desligados, só no `preview`. Para investigar um erro, suba por um tempo:
+
+```bash
+aws amplifygen3 logs-config edit --app vupt --env preview --database-log-cwl-sampling-rate 100 --access-log-cwl-sampling-rate 0
+```
+
+Passe sempre os dois: sem o segundo, o comando liga os de acesso em 5%. O próximo envio pelo roteiro volta para 10%.
+
+## Versões
+
+`package.json` tem versões exatas e o `amplify.jsonc` instala com `--before=2026-12-15`, que impede o npm de pegar qualquer pacote publicado depois. Para atualizar, mude as versões e a data nos dois arquivos e em `ATE` e `SDK` no `preview-aws.sh`.
+
+## Buscadores
+
+Toda montagem do Amplify sai com `noindex` e um `robots.txt` que barra as imagens. As páginas ficam liberadas à leitura de propósito: se o robô não puder ler, não vê o `noindex`. Isso afasta buscadores, não pessoas: quem tem o endereço abre o site.
+
+Quando a loja for aberta ao público, com autorização, libere só a produção:
+
+```bash
+aws amplifygen3 var set VUPT_INDEXAR sim --env production
 ```
 
 ## Como a duplicação é evitada
@@ -98,4 +132,4 @@ Falta criar, com autorização: o bucket, a integração `s3` do Amplify, a fun�
 
 - **Tarefa agendada:** os prazos vencem quando alguém com o app aberto chama `relogio()`. O resultado usa a hora do prazo, então sai igual, mas o aviso de "faltam 5 minutos" só nasce com alguém conectado.
 - **Atualização instantânea:** o app pergunta a cada 15 segundos com pedido andando ou loja aberta, a cada 60 no resto, e nada com a tela escondida.
-- **Cabeçalhos do site:** `vercel.json` manda o Google não indexar e proíbe abrir o site dentro de outro. O Amplify não aceita essa configuração em site estático.
+- **Cabeçalhos do site:** o Amplify não aceita os do `vercel.json` em site estático. O de não indexar virou `sem-busca.ts`; o que proíbe abrir o site dentro de outro continua sem equivalente.

@@ -1,10 +1,12 @@
 import { type ReactNode } from 'react';
-import { useEstado, eu, minhaLoja, agora, useRecado, faz, possoEu, dataHora } from './estado';
+import { useEstado, eu, minhaLoja, agora, useRecado, faz, possoEu, dataHora, NUVEM, situacaoNuvem } from './estado';
 import { A, ir, useCaminho } from './rota';
 import { Ic, Logo, BtnI, H, Btn, Lista, Item, Pill } from './ui';
 import { situacao } from './nucleo';
 export const Recado = () => { const r = useRecado(); return <div aria-live="polite">{r && <div className={'recado' + (r.erro ? ' erro' : '')}><Ic n={r.erro ? 'alert' : 'check'} /><span>{r.t}</span></div>}</div>; };
-export const Demo = () => <div className="demo"><span>Demonstração</span><A to="/demo">Trocar perfil ou avançar o tempo</A></div>;
+/** Ligado ao servidor, a faixa só aparece quando há algo a dizer: sem internet, enviando ou coisa parada na fila. */
+const Nuvem = () => { useEstado(); const { ocupado, semRede, fila } = situacaoNuvem(), n = fila.length, ruim = fila.filter(o => o.estado !== 'espera').length; if (ruim) return <div className="demo"><span>{ruim === 1 ? '1 mudança precisa de você' : ruim + ' mudanças precisam de você'}</span><A to="/pendencias">Resolver</A></div>; if (semRede || n) return <div className="demo"><span>{semRede ? 'Sem internet' : 'Enviando'}</span>{n > 0 && <A to="/pendencias">{n + ' para enviar'}</A>}</div>; return ocupado ? <div className="demo" role="status"><span>Enviando…</span></div> : null; };
+export const Demo = () => NUVEM ? <Nuvem /> : <div className="demo"><span>Demonstração</span><A to="/demo">Trocar perfil ou avançar o tempo</A></div>;
 const naoLidos = (s: any, quem: string[]) => s.avisos.filter((a: any) => quem.includes(a.para) && !a.lido).length;
 export function Cabeca({ t, sub, de, acao }: { t: string; sub?: ReactNode; de?: string; acao?: ReactNode }) {
   return <><header className="topo m"><div className="in">{de && <BtnI i="left" r="Voltar" to={de} k="esc" />}<div className="cr"><H n={1} s={23}>{t}</H>{sub && <small>{sub}</small>}</div>{acao}</div></header></>;

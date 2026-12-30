@@ -1,0 +1,22 @@
+/** Faz o papel do Amplify nos testes: login com senha e chamada das funções do Postgres com o papel certo. Só para teste, nunca vai ao ar. */
+import http from 'node:http'; import { execFile } from 'node:child_process'; import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'; import { readFile } from 'node:fs/promises'; import { extname, join, normalize } from 'node:path';
+const PORTA = +(process.env.PORTA || 4180), PASTA = process.env.PASTA || 'dist', BD = 'vupt_teste', TIPO = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/json' };
+const sql = q => new Promise((ok, no) => execFile('psql', ['-qAt', '-v', 'ON_ERROR_STOP=1', '-d', BD, '-c', q], { maxBuffer: 5e7 }, (e, o, er) => e ? no(new Error(/ERROR:\s+(.*)/.exec(er)?.[1] || er)) : ok(o.trim().split('\n').pop())));
+const lit = v => v == null ? 'null' : typeof v === 'number' || typeof v === 'boolean' ? String(v) : "'" + (Array.isArray(v) ? '{' + v.map(x => JSON.stringify(x)).join() + '}' : typeof v === 'object' ? JSON.stringify(v) : String(v)).replace(/'/g, "''") + "'";
+const sessoes = new Map(), contas = new Map(); let falha = { modo: '', n: 0, fn: '' }, conta = {};
+const J = (r, s, o) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
+http.createServer(async (q, r) => {
+  const u = new URL(q.url, 'http://x'); let c = ''; for await (const p of q) c += p; const b = c ? JSON.parse(c) : {}, tk = (q.headers.authorization || '').slice(7), eu = sessoes.get(tk);
+  try {
+    if (u.pathname === '/teste/falha') { falha = b; return J(r, 200, {}); } if (u.pathname === '/teste/confirma') { contas.get(b.email).ok = true; return J(r, 200, {}); } if (u.pathname === '/teste/conta') { const x = conta; conta = {}; return J(r, 200, x); }
+    if (u.pathname === '/teste/sql') return J(r, 200, { r: await sql(b.q) }); if (u.pathname === '/teste/expira') { for (const [k, v] of sessoes) if (v.email === b.email) sessoes.delete(k); return J(r, 200, {}); }
+    if (u.pathname === '/auth/criar') { if (b.senha.length < 8) return J(r, 400, { code: 'PASSWORD_TOO_SHORT' }); if (!contas.has(b.email)) { const id = randomBytes(16).toString('hex'), sal = randomBytes(16); await sql(`insert into auth."user"(id, email, name) values (${lit(id)}, ${lit(b.email)}, ${lit(b.nome)})`); contas.set(b.email, { id, nome: b.nome, email: b.email, sal, h: scryptSync(b.senha, sal, 32), ok: false }); } return J(r, 200, {}); }
+    if (u.pathname === '/auth/entrar') { const x = contas.get(b.email); if (!x || !timingSafeEqual(x.h, scryptSync(b.senha, x.sal, 32))) return J(r, 401, { code: 'INVALID_EMAIL_OR_PASSWORD' }); if (!x.ok) return J(r, 403, { code: 'EMAIL_NOT_VERIFIED' }); const t = randomBytes(24).toString('hex'); sessoes.set(t, x); return J(r, 200, { token: t }); }
+    if (u.pathname === '/auth/sessao') return J(r, 200, eu ? { id: eu.id, nome: eu.nome, email: eu.email } : null); if (u.pathname === '/auth/sair') { sessoes.delete(tk); return J(r, 200, {}); } if (u.pathname.startsWith('/auth/')) return J(r, 200, {});
+    if (u.pathname.startsWith('/rpc/')) { const fn = u.pathname.slice(5); if (!/^[a-z_]+$/.test(fn)) return J(r, 404, { code: 'PGRST202' }); if (tk && !eu) return J(r, 401, { code: 'invalid_credential' }); conta[fn] = (conta[fn] || 0) + 1;
+      const f = falha.n > 0 && (!falha.fn || falha.fn === fn) ? (falha.n--, falha.modo) : ''; if (f === 'antes') return r.destroy();
+      try { const v = await sql(`begin; select set_config('teste.uid', ${lit(eu?.id || '')}, true); set local role ${eu ? 'authenticated' : 'anon'}; select coalesce(to_jsonb(x), 'null') from public.${fn}(${Object.entries(b).filter(([, w]) => w !== undefined).map(([k, w]) => (/^[a-z_]+$/.test(k) ? k : 'x') + ' => ' + lit(w)).join(', ')}) x; commit;`); if (f === 'depois') return r.destroy(); return J(r, 200, v ? JSON.parse(v) : null); }
+      catch (e) { console.error(fn, e.message); return J(r, 400, { code: /does not exist|syntax|invalid input|violates|denied/.test(e.message) ? '42000' : 'P0001', message: e.message }); } }
+    const f = normalize(u.pathname).replace(/^(\.\.[/\\])+/, ''), a = await readFile(join(PASTA, extname(f) ? f : 'index.html')); r.writeHead(200, { 'content-type': TIPO[extname(f)] || (extname(f) ? 'application/octet-stream' : 'text/html'), 'cache-control': 'no-store' }); r.end(a);
+  } catch (e) { J(r, e.code === 'ENOENT' ? 404 : 500, { message: e.message }); }
+}).listen(PORTA, '127.0.0.1', () => console.log('pronto em ' + PORTA));

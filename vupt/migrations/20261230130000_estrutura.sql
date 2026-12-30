@@ -52,7 +52,7 @@ create table public.lojas (
   horario jsonb not null check (jsonb_typeof(horario) = 'array' and jsonb_array_length(horario) = 7), -- domingo a sábado: {abre, fecha, on}
   entrega_vupt boolean not null default true, entrega_propria boolean not null default false, retirada boolean not null default true,
   entrega_preco int not null default 0 check (entrega_preco >= 0), minimo int not null default 0 check (minimo >= 0), previsao text not null default '',
-  pagina jsonb not null default '{}', predio jsonb not null default '{}', montagem int not null default 0, -- página própria e loja 3D
+  pagina jsonb not null default '{}', predio jsonb not null default '{}', montagem int default 0, -- vazio = montagem terminada; página própria e loja 3D
   aberta boolean not null default false,
   status text not null default 'ativa' check (status in ('ativa','pausada')), bloqueada boolean not null default false, fechada_ate timestamptz,
   desde timestamptz not null default now(), versao int not null default 1, atualizado_em timestamptz not null default now()

@@ -2,7 +2,7 @@
   // AWS Amplify Gen 3. O app da Vercel não lê este arquivo.
   "name": "vupt",
   "deploy": {
-    "install": "npm install",
+    "install": "npm install && npm install --no-save @aws-amplifygen3/backend-client-js",
     "build": "npm run testar && npx vite build --config vite.amplify.config.ts",
     "output_directory": "dist"
   },

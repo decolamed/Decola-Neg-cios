@@ -19,6 +19,7 @@ declare u text := privado.eu(); j jsonb; c public.config; s text := lower(trim(p
   insert into public.lojas_privado(loja, doc, pix, titular, plano, cobranca_forma, gratis_ate, apurado)
   values (s, d, trim(p_dados->>'pix'), trim(p_dados->>'titular'), case when p_dados->>'plano' = 'porcentagem' then 'porcentagem' else 'fixo' end, p_dados->>'cobranca_forma', now() + make_interval(months => c.meses_gratis), privado.mes(now()));
   insert into public.membros(loja, usuario, papel, nome, fone) values (s, u, 'dono', privado.meu_nome(), p_dados->>'fone');
+  insert into public.grupos(id, loja, nome, min, max, opcoes) select coalesce((g->>'id')::uuid, gen_random_uuid()), s, g->>'nome', (g->>'min')::int, (g->>'max')::int, g->'opcoes' from jsonb_array_elements(coalesce(p_dados->'grupos', '[]')) g;
   perform privado.registra('Sistema', 'Aprovou o cadastro automaticamente', trim(p_dados->>'nome')); perform privado.avisa(null, null, 'admin', trim(p_dados->>'nome') || ' entrou no VUPT', 'Cadastro completo, aprovado na hora.', '/a/loja/' || s);
   perform privado.avisa(null, s, null, 'Sua loja está aprovada', 'Cadastre os produtos e abra a loja.', '/g'); return privado.fez(p_op, jsonb_build_object('ok', true, 'loja', s));
 end $$;
@@ -64,8 +65,8 @@ declare j jsonb; p public.produtos; novo boolean; pid uuid := coalesce((p_dados-
   if novo then insert into public.produtos(id, loja, nome, descricao, preco, de, cat, arte, foto, tom, moto, ativo, estoque, grupos, campos)
     values (pid, p_loja, trim(p_dados->>'nome'), coalesce(p_dados->>'descricao', ''), (p_dados->>'preco')::int, (p_dados->>'de')::int, coalesce(p_dados->>'cat', ''), coalesce(p_dados->>'arte', ''), p_dados->>'foto', (p_dados->>'tom')::int, coalesce((p_dados->>'moto')::boolean, true), coalesce((p_dados->>'ativo')::boolean, true), (p_dados->>'estoque')::int, coalesce(p_dados->'grupos', '[]'), coalesce(p_dados->'campos', '{}')) returning * into r;
   else -- estoque não entra aqui: mudar o preço em um celular não pode desfazer a venda feita em outro
-    r := jsonb_populate_record(p, p_dados - '{id,loja,estoque,versao,atualizado_em,apagado_em}'::text[]);
-    update public.produtos set nome = trim(r.nome), descricao = r.descricao, preco = r.preco, de = r.de, cat = r.cat, arte = r.arte, foto = r.foto, tom = r.tom, moto = r.moto, ativo = r.ativo, grupos = r.grupos, campos = r.campos,
+    r := jsonb_populate_record(p, p_dados - '{id,controla,loja,estoque,versao,atualizado_em,apagado_em}'::text[]);
+    update public.produtos set nome = trim(r.nome), descricao = r.descricao, preco = r.preco, de = r.de, cat = r.cat, arte = r.arte, foto = r.foto, tom = r.tom, moto = r.moto, ativo = r.ativo, grupos = r.grupos, campos = r.campos, estoque = case when (p_dados->>'controla')::boolean is false then null else estoque end,
       apagado_em = case when (p_dados->>'apagado')::boolean then now() when p_dados ? 'apagado' then null else apagado_em end where id = pid returning * into r; end if;
   insert into public.produtos_internos(produto, loja, minimo, codigo) values (pid, p_loja, coalesce((p_dados->>'minimo')::int, 0), p_dados->>'codigo')
     on conflict (produto) do update set minimo = coalesce((p_dados->>'minimo')::int, public.produtos_internos.minimo), codigo = case when p_dados ? 'codigo' then excluded.codigo else public.produtos_internos.codigo end;
@@ -95,7 +96,7 @@ declare u text := privado.eu(); j jsonb; its jsonb; b int; d int := coalesce((p_
   perform privado.exige(d >= 0 and d <= b, 'Desconto maior que a venda.'); perform privado.exige(d = 0 or p_loja in (select privado.lojas_com('desconto')), 'Você não pode dar desconto.');
   if off then conf := nullif(concat_ws(' ', (select 'Estoque faltou: ' || string_agg(distinct pr.nome, ', ') || '.' from jsonb_array_elements(its) x join public.produtos pr on pr.id = (x->>'pid')::uuid left join public.variacoes va on va.id = (x->>'vid')::uuid where coalesce(va.estoque, pr.estoque) < (x->>'qtd')::int),
     (select 'Preço diferente do cadastro: ' || string_agg(distinct pr.nome, ', ') || '.' from jsonb_array_elements(its) x join public.produtos pr on pr.id = (x->>'pid')::uuid where jsonb_array_length(x->'adic') = 0 and (x->>'unit')::int <> pr.preco)), ''); end if;
-  insert into public.vendas(loja, itens, bruto, desconto, total, pag, por, por_nome, cliente, em, offline, conferir) values (p_loja, its, b, d, b - d, coalesce(p_dados->>'pag', 'Dinheiro'), u, (select nome from public.membros where loja = p_loja and usuario = u), left(p_dados->>'cliente', 80), q, off, conf) returning * into v;
+  insert into public.vendas(id, loja, itens, bruto, desconto, total, pag, por, por_nome, cliente, em, offline, conferir) values (coalesce((p_dados->>'id')::uuid, gen_random_uuid()), p_loja, its, b, d, b - d, coalesce(p_dados->>'pag', 'Dinheiro'), u, (select nome from public.membros where loja = p_loja and usuario = u), left(p_dados->>'cliente', 80), q, off, conf) returning * into v;
   perform privado.mexe(its, -1); return privado.fez(p_op, jsonb_build_object('ok', true, 'id', v.id, 'num', v.num, 'total', v.total, 'conferir', conf));
 end $$;
 create function public.cancelar_venda(p_op uuid, p_venda uuid, p_motivo text) returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -118,7 +119,7 @@ declare j jsonb; i uuid; begin
   perform 1 from public.lojas where id = p_loja for update; -- uma por vez, para o limite do dia valer
   perform privado.exige(coalesce(p_dados->>'foto', p_dados->>'arte', nullif(p_dados->>'texto', '')) is not null, 'Coloque uma foto, um texto ou um produto.'); perform privado.exige(p_dados->>'produto' is null or exists (select 1 from public.produtos where id = (p_dados->>'produto')::uuid and loja = p_loja), 'Marque um produto da sua loja.');
   perform privado.exige((select count(*) from public.vitrines where loja = p_loja and apagado_em is null and em > now() - interval '1 day') < 10, 'São até 10 publicações por dia.');
-  insert into public.vitrines(loja, foto, arte, fundo, texto, tx, produto) values (p_loja, p_dados->>'foto', p_dados->>'arte', coalesce(p_dados->>'fundo', ''), left(coalesce(p_dados->>'texto', ''), 300), p_dados->'tx', (p_dados->>'produto')::uuid) returning id into i; return privado.fez(p_op, jsonb_build_object('ok', true, 'id', i));
+  insert into public.vitrines(id, loja, foto, arte, fundo, texto, tx, produto) values (coalesce((p_dados->>'id')::uuid, gen_random_uuid()), p_loja, p_dados->>'foto', p_dados->>'arte', coalesce(p_dados->>'fundo', ''), left(coalesce(p_dados->>'texto', ''), 300), p_dados->'tx', (p_dados->>'produto')::uuid) returning id into i; return privado.fez(p_op, jsonb_build_object('ok', true, 'id', i));
 end $$;
 create function public.apagar_vitrine(p_id uuid) returns void language plpgsql security definer set search_path = '' as $$ begin update public.vitrines set apagado_em = now() where id = p_id and apagado_em is null and (loja in (select privado.lojas_com('loja')) or privado.vupt(array['admin','atendimento'])); perform privado.exige(found, 'Publicação não encontrada.'); end $$;
 create function public.vi_vitrine(p_id uuid, p_tocou boolean default false) returns void language sql security definer set search_path = '' as

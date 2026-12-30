@@ -123,8 +123,8 @@ declare u text := privado.eu(); j jsonb; l public.lojas; pr public.lojas_privado
     perform privado.exige(cp.usos < cp.limite, 'Este cupom acabou.'); if prod < cp.minimo then perform privado.recusa('Cupom para compras a partir de ' || privado.rs(cp.minimo) || '.'); end if;
     des := least(prod, case when cp.tipo = 'valor' then cp.valor else round(prod * cp.valor / 100.0)::int end);
   end if;
-  insert into public.pedidos(loja, cliente, nome, fone, itens, produtos, desconto, cupom, frete, total, modo, endereco, ref, lugar, geo, pix_chave, pix_titular, t, prazo, pelo_link)
-  values (l.id, u, left(trim(p_dados->>'nome'), 80), left(trim(p_dados->>'fone'), 20), itens, prod, des, case when des > 0 then cp.codigo end, f, prod - des + f, m,
+  insert into public.pedidos(id, loja, cliente, nome, fone, itens, produtos, desconto, cupom, frete, total, modo, endereco, ref, lugar, geo, pix_chave, pix_titular, t, prazo, pelo_link)
+  values (coalesce((p_dados->>'id')::uuid, gen_random_uuid()), l.id, u, left(trim(p_dados->>'nome'), 80), left(trim(p_dados->>'fone'), 20), itens, prod, des, case when des > 0 then cp.codigo end, f, prod - des + f, m,
     case when m <> 'retirada' then left(p_dados->>'endereco', 200) end, case when m <> 'retirada' then left(p_dados->>'ref', 200) end, case when m <> 'retirada' then p_dados->>'lugar' end, case when m <> 'retirada' and p_dados->>'geo' ~ '^-?[0-9.]+,-?[0-9.]+$' then p_dados->>'geo' end,
     pr.pix, pr.titular, jsonb_build_object('aguardando_pix', now()), now() + make_interval(mins => c.pix_min), coalesce((p_dados->>'pelo_link')::boolean, false)) returning * into novo;
   if m = 'retirada' then insert into public.pedido_codigos values (novo.id, u, lpad((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 7))::bit(28)::int % 9000 + 1000)::text, 4, '0')); end if;

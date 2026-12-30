@@ -5,12 +5,14 @@ import { semBusca, robotsTxt } from '../../sem-busca';
 const le = (f: string) => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
 let n = 0; const teste = (nome: string, f: () => void) => { try { f(); n++; console.log('ok ', nome); } catch (e) { console.error('✗  ', nome); throw e; } };
 const pac = JSON.parse(le('package.json')), instala = le('amplify.jsonc').match(/"install": "([^"]+)"/)![1], roteiro = le('preview-aws.sh'), exata = /^\d+\.\d+\.\d+$/;
-const ate = instala.match(/--before=(\d{4}-\d\d-\d\d)/)![1];
+const lock = JSON.parse(le('package-lock.json')).packages, sdk = '@aws-amplifygen3/backend-client-js';
 
 teste('package.json só tem versão exata', () => { for (const [k, v] of Object.entries({ ...pac.dependencies, ...pac.devDependencies })) assert.match(v as string, exata, k); });
 teste('react e react-dom na mesma versão', () => assert.equal(pac.dependencies.react, pac.dependencies['react-dom']));
-teste('toda instalação do Amplify tem a mesma data limite, já passada', () => { const p = instala.split('&&'); assert.equal(p.length, 2); for (const x of p) assert.ok(x.includes('--before=' + ate), x); assert.ok(new Date(ate).getTime() < Date.now()); });
-teste('SDK exato e igual ao do roteiro', () => { const v = instala.match(/backend-client-js@(\S+)$/)![1]; assert.match(v, exata); assert.ok(roteiro.includes('SDK=' + v + ';')); assert.ok(roteiro.includes('ATE=' + ate + ';')); });
+teste('o Amplify instala só pelo package-lock.json', () => assert.match(instala, /^npm ci( --no-audit)?( --no-fund)?$/));
+teste('package-lock.json bate com o package.json', () => { for (const [k, v] of Object.entries({ ...pac.dependencies, ...pac.devDependencies })) assert.equal(lock['node_modules/' + k]?.version, v, k); });
+teste('todo pacote do lock tem integridade e vem do npm oficial', () => { for (const [k, v] of Object.entries<any>(lock)) if (k) { assert.match(v.integrity || '', /^sha512-/, k); assert.match(v.resolved || '', /^https:\/\/registry\.npmjs\.org\//, k); } });
+teste('SDK igual ao do roteiro', () => assert.ok(roteiro.includes('SDK=' + pac.dependencies[sdk] + ';')));
 
 const monta = (v?: string) => { const p = semBusca(v), arq: any[] = []; p.generateBundle.call({ emitFile: f => (arq.push(f), '') }); return { tags: p.transformIndexHtml(), arq }; };
 teste('sem a variável, a página pede noindex', () => { const { tags } = monta(); assert.equal(tags.length, 1); assert.equal(tags[0].tag, 'meta'); assert.equal(tags[0].attrs.name, 'robots'); assert.match(tags[0].attrs.content, /^noindex, nofollow/); assert.match(tags[0].injectTo, /^head/); });

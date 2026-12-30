@@ -10,6 +10,7 @@
     "testar": "tsx testes/nucleo.teste.ts"
   },
   "dependencies": {
+    "@aws-amplifygen3/backend-client-js": "1.0.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },

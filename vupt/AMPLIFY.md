@@ -53,15 +53,13 @@ node testes/nuvem/preview.mjs --nao-e-producao
 
 ## Subir para teste (só depois da revisão e com um usuário administrador, nunca root)
 
-No AWS CloudShell:
+No AWS CloudShell, em `us-east-1`:
 
 ```bash
-aws sts get-caller-identity          # não pode terminar em :root
-git clone --branch vupt-amplify https://github.com/decolamed/decola-neg-cios && cd decola-neg-cios/vupt
-aws amplifygen3 app get --app vupt   # tem de responder que não existe
-aws amplifygen3 deploy               # cria o app e o banco no ambiente preview
-aws amplifygen3 db lint --env preview
+git clone -b vupt-amplify https://github.com/decolamed/decola-neg-cios vupt-teste && bash vupt-teste/vupt/preview-aws.sh
 ```
+
+O roteiro confere conta, usuário, região e branch antes de criar qualquer coisa, envia só para `preview`, testa com duas contas descartáveis e as apaga. Para atualizar depois: `cd vupt-teste && git pull && bash vupt/preview-aws.sh`.
 
 `deploy -e production` só com autorização. Não use `--allow-destroy`: ele apaga o banco de todos os ambientes.
 

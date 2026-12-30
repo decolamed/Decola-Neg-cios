@@ -1,0 +1,17 @@
+{
+  // AWS Amplify Gen 3. O app da Vercel não lê este arquivo.
+  "name": "vupt",
+  "deploy": {
+    "install": "npm install",
+    "build": "npm run testar && npx vite build --config vite.amplify.config.ts",
+    "output_directory": "dist"
+  },
+  "spa_fallback": "/index.html",
+  "backend": {
+    // As tabelas ficam em migrations/. Aqui só o login.
+    "auth": {
+      "appName": "VUPT",
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 8, "requireEmailVerification": true }
+    }
+  }
+}

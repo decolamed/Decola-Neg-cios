@@ -1,0 +1,5 @@
+# Segredos e sobras locais do Amplify Gen 3: nunca vão para o repositório, que é público
+.secrets/
+.amplify/
+amplify.local.json
+.env*

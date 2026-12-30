@@ -1,0 +1,27 @@
+node v22.24.0, npm 10.9.9
+ok  gera o package-lock.json só com pacotes de até 2026-12-15
+ok  todo pacote tem versão, sha512 e vem do npm oficial, igual ao package.json
+    129 pacotes
+ok  npm ci funciona
+ok  npm ci de novo instala a mesma árvore
+ok  npm ci não mudou o package-lock.json
+ok  regras do app
+ok  versões e buscadores
+ok  roteiro da AWS, com AWS de mentira
+ok  montagem da demonstração
+ok  montagem do Amplify, com o SDK oficial
+ok  montagem do Amplify sai com noindex e robots.txt
+-- falhas conhecidas nos pacotes (informativo)
+node_modules/@aws-amplifygen3/auth-js/node_modules/better-auth
+  @aws-amplifygen3/auth-js  *
+  Depends on vulnerable versions of better-auth
+  node_modules/@aws-amplifygen3/auth-js
+    @aws-amplifygen3/backend-client-js  *
+    Depends on vulnerable versions of @aws-amplifygen3/auth-js
+    node_modules/@aws-amplifygen3/backend-client-js
+
+3 high severity vulnerabilities
+
+Some issues need review, and may require choosing
+a different dependency.
+PACOTES: tudo passou

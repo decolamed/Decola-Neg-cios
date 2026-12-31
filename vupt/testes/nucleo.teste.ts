@@ -4,7 +4,7 @@ import { exemplo } from '../src/exemplo';
 import { qr } from '../src/qr';
 import * as Mapa from '../src/cidade/mapa';
 import { alt } from '../src/cidade/relevo';
-import { VAGOS, LUGARES } from '../src/cidade/lugares.js';
+import { VAGOS, LUGARES, ESCOLAS, PLACAS_CF } from '../src/cidade/lugares.js';
 import { mede, situacaoDe, tamanho, LIMITE } from '../src/armazenamento';
 const T0 = new Date(2026, 11, 28, 12, 0, 0).getTime(), M = N.MIN;
 let n = 0; const teste = (nome: string, f: () => void) => { try { f(); n++; } catch (e) { console.error('FALHOU:', nome); throw e; } };
@@ -69,7 +69,8 @@ teste('serra: ruas da cidade planas, subida até o mirante e casas fora dos pont
   for (const v of Mapa.VIAS) if (!v.s) for (const p of v.p) assert.equal(alt(...p), 0, v.n);
   assert.ok(alt(1322, 664) > 170 && alt(1322, 664) < 230); const r = Mapa.rota(0, 0, 1322, 684), f = r[r.length - 1]; assert.ok(Math.hypot(f[0] - 1322, f[1] - 684) < 5); assert.ok(r.some(p => alt(...p) > 80));
   const c = Mapa.casas([], 8, VAGOS as Mapa.Pt[][]); for (let i = 0; i < c.length; i += 4) { assert.ok(!VAGOS.some(p => Mapa.naArea(c[i], c[i + 1], p as Mapa.Pt[]))); assert.equal(alt(c[i], c[i + 1]), 0); }
-  for (const l of LUGARES) assert.ok(Mapa.dentro(l.x, l.z), l.n);
+  for (const l of [...LUGARES, ...ESCOLAS]) { assert.ok(Mapa.dentro(l.x, l.z), l.n); assert.ok(l.n && l.d && l.k >= 40, l.n); }
+  assert.equal(new Set([...LUGARES, ...ESCOLAS].map(l => l.n)).size, LUGARES.length + ESCOLAS.length); assert.ok(PLACAS_CF.length + 56 <= 128);
 });
 teste('armazenamento: mede a base, separa as fotos e avisa quando enche', () => {
   const s = exemplo(T0), a = mede(s); assert.equal(a.total, JSON.stringify(s).length); assert.ok(Math.abs(a.tipos.reduce((x, t) => x + t.b, 0) - a.total) <= a.total * .02);

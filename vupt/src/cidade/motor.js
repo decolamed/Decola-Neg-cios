@@ -1,7 +1,7 @@
 /* Motor 3D da Cidade VUPT, em WebGL 2, sem bibliotecas. As ruas vem do mapa real (mapa.ts); as lojas chegam em opt.lojas, com o ponto em gx,gz. */
 import { VIAS, AREAS, LINHAS, MARCOS, TRECHOS, LIGA, LIMITE, noDe, perto, frente as fachada, ruaDe, rota, casas, naArea, meio } from './mapa';
 import { alt, GRADE, REL } from './relevo';
-import { lugares, VAGOS, PLACAS_CF, FEITOS } from './lugares';
+import { lugares, VAGOS, PLACAS_CF, FEITOS, ESCOLAS, FEITAS, NOMES_E } from './lugares';
 export function CidadeVupt(root,opt){
 opt=opt||{};
 const cv=root.querySelector('canvas'),$=s=>root.querySelector('[data-c="'+s+'"]');
@@ -70,7 +70,7 @@ const LO=[
 {id:'trigo',n:'Padaria Trigo Bom',cat:'Padaria',c1:'#d98a35',c2:'#8f5216',w:'#fbe9cc',m:'padaria',st:'Aberta até 20h'},
 {id:'pet',n:'Pet Amigo',cat:'Pet shop',c1:'#ffc52e',c2:'#c98a00',w:'#e2f6f4',m:'pet',st:'Aberta até 18h'}];
 if(opt.lojas)LO.splice(0,LO.length,...opt.lojas.slice(0,56));
-const PLACAS=LO.map(l=>[l.n,l.c1,l.id==='pet'?'#19194c':'#ffffff']);const PCF=opt.modo==='vitrine'?[]:PLACAS_CF.map(p=>PLACAS.push(p)-1);while(PLACAS.length<16)PLACAS.push(['Minha loja','#451fc1','#ffffff']);const RP=PLACAS.length>32?64:PLACAS.length>16?32:16,AP=RP>32?64:128;
+const PLACAS=LO.map(l=>[l.n,l.c1,l.id==='pet'?'#19194c':'#ffffff']);const PCF=opt.modo==='vitrine'?[]:PLACAS_CF.map(p=>PLACAS.push(p)-1);while(PLACAS.length<16)PLACAS.push(['Minha loja','#451fc1','#ffffff']);const RP=PLACAS.length>64?128:PLACAS.length>32?64:PLACAS.length>16?32:16,AP=RP>64?32:RP>32?64:128;
 const arv=(b,x,z,s=1,t=0)=>{b.cyl(x,.2,z,.24*s,.17*s,1.9*s,'#7a4a2a',7);const g=t?['#2f8f3c','#3faa49','#59c159']:['#3a9a3e','#57b84a','#7bcf55'];b.sph(x,2.9*s,z,1.5*s,1.25*s,1.5*s,g[0],9);b.sph(x+.5*s,3.7*s,z+.3*s,1.1*s,.95*s,1.1*s,g[1],8);b.sph(x-.4*s,4.2*s,z-.1*s,.75*s,.65*s,.75*s,g[2],7)};
 const palma=(b,x,z,s=1)=>{for(let i=0;i<5;i++)b.cyl(x+i*.09*s,.2+i*1.05*s,z,(.26-i*.025)*s,(.22-i*.025)*s,1.12*s,i%2?'#a8794a':'#94673b',7);const X=x+.42*s,Y=5.45*s;for(let i=0;i<8;i++)b.em(mul(T(X,Y,z),RY(i*.785)),()=>{b.quad([-.34*s,0,0],[.34*s,0,0],[.5*s,.55*s,1.4*s],[-.5*s,.55*s,1.4*s],'#3faa49');b.quad([-.5*s,.55*s,1.4*s],[.5*s,.55*s,1.4*s],[.05*s,-.35*s,2.9*s],[-.05*s,-.35*s,2.9*s],'#2f8f3c')});b.sph(X,Y-.2*s,z+.25*s,.24*s,.24*s,.24*s,'#8a5a2b',7)};
 /* copa fechada das praças e flamboyant, que abre em guarda-chuva e dá flor vermelha */
@@ -183,7 +183,7 @@ for(let i=0;i<34;i++){const a=i/34*6.283+rnd()*.1,r=4300+rnd()*500;b.sph(Math.si
 for(const s of TRECHOS)if(s.v.t<5&&!s.v.s&&s.l>3){const w=s.v.w+15,x=-s.u[1]*w,z=s.u[0]*w;b.quad([s.a[0]+x,-.08,s.a[1]+z],[s.b[0]+x,-.08,s.b[1]+z],[s.b[0]-x,-.08,s.b[1]-z],[s.a[0]-x,-.08,s.a[1]-z],'#bfb488')}
 const COR={A:['#5aa3b8',.03],B:['#8fc777',0],P:['#8fb568',.02],M:['#68b04f',-.02],Q:['#46a862',.05],C:['#cfdcb4',.02],I:['#d3c9d6',-.01]};
 /* as praças desenhadas uma a uma não recebem árvore sorteada */
-const FP=[[-190,50],[-256,34],[-279,-54],[-20,-6],[150,0],[-180,260],[95,440],[115,-225],[325,-333],[60,-116]];
+const FP=[[-190,50],[-256,34],[-279,-54],[-20,-6],[150,0],[-180,260],[95,440],[115,-225],[325,-333],[60,-116],...FEITAS];
 for(const a of AREAS){piso(b,a.p,COR[a.t][1],a.t==='P'&&FP.some(q=>naArea(q[0],q[1],a.p))?'#cdc5b4':COR[a.t][0]);if(a.t==='A')fita(b,[...a.p,a.p[0]],1.6,.02,'#e8d9b0');if(a.t==='Q')fita(b,[...a.p,a.p[0]],.35,.09,'#ffffff');
 if('PMC'.includes(a.t)&&!FP.some(q=>naArea(q[0],q[1],a.p))){const X=a.p.map(q=>q[0]),Z=a.p.map(q=>q[1]),e=a.t==='M'?34:a.t==='C'?15:10;for(let x=Math.min(...X)+3;x<Math.max(...X);x+=e)for(let z=Math.min(...Z)+3;z<Math.max(...Z);z+=e){const px=x+(rnd()-.5)*e*.7,pz=z+(rnd()-.5)*e*.7;if(naArea(px,pz,a.p)&&rnd()<.72){const w=perto(px,pz);if(!w||w.d>2.2)ARV.push([px,pz,rnd()*6,.8+rnd()*.6])}}}}
 for(const a of LINHAS){if(a.t==='S'){fita(b,a.p,1.7,.015,'#58b9de');for(let i=1;i<a.p.length;i++){const w=[a.p[i][0]+6,a.p[i][1]+(rnd()-.5)*12],q=perto(w[0],w[1]);if(!q||q.d>3)ARV.push([w[0],w[1],rnd()*6,.9+rnd()*.7])}}else{fita(b,a.p,1.5,.05,'#9a8c7c');fita(b,a.p,.8,.09,'#6b6572')}}
@@ -260,7 +260,7 @@ const et=$('etq'),EL=[],RT=[];let euP=null;
 if(et&&!vit){LO.forEach((l,i)=>{const b=document.createElement('button');b.type='button';b.className='elj';b.style.setProperty('--c',l.c1);b.innerHTML='<i></i>';b.append(l.n);b.setAttribute('aria-label',l.n);b.addEventListener('click',()=>escolhe(i));et.appendChild(b);EL.push({b,w:0})});
  const G=new Map();for(const v of VIAS){if(!v.n||v.t>5)continue;let L=0,m=null,ml=0;for(let i=1;i<v.p.length;i++){const l=Math.hypot(v.p[i][0]-v.p[i-1][0],v.p[i][1]-v.p[i-1][1]);L+=l;if(l>ml){ml=l;m=i}}const g=G.get(v.n)||[];G.set(v.n,g);const a=v.p[m-1],b=v.p[m];g.push({n:v.n,x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,ux:(b[0]-a[0])/ml,uz:(b[1]-a[1])/ml,l:L,t:v.t})}
  for(const g of G.values()){g.sort((a,b)=>b.l-a.l);const tot=g.reduce((s,q)=>s+q.l,0),f=[];for(const q of g){if(f.some(o=>Math.hypot(o.x-q.x,o.z-q.z)<240))continue;q.tot=tot;f.push(q);RT.push(q)}}
- for(const m of [...MARCOS.map(m=>({n:m.n,x:m.x,z:m.z,f:1})),...AREAS.filter(a=>a.n&&'PAQC'.includes(a.t)).map(a=>{const c=meio(a.p);return{n:naArea(-203,63,a.p)?'Praça Luís Viana':a.n,x:c[0],z:c[1],f:a.t==='A'?1:0}})]){if(!m.n||/^Praça Dr\./.test(m.n)||RT.some(o=>o.m&&o.n===m.n&&Math.hypot(o.x-m.x,o.z-m.z)<200))continue;RT.push({...m,m:1,l:0,n:m.n.replace(/ Municipal de Campo Formoso| Desembargador Adolfo Leitão Guerra| Pública Municipal Doutor Rômulo Galvão| Territorial de Campo Formoso/,'')})}
+ for(const m of [...MARCOS.map(m=>({n:m.n,x:m.x,z:m.z,f:1})),...[...ESCOLAS,...NOMES_E].map(e=>({n:e.n,x:e.x,z:e.z,f:1})),...AREAS.filter(a=>a.n&&'PAQC'.includes(a.t)).map(a=>{const c=meio(a.p);return{n:naArea(-203,63,a.p)?'Praça Luís Viana':a.n,x:c[0],z:c[1],f:a.t==='A'?1:0}})]){if(!m.n||/^Praça Dr\.|Dona Antonica/.test(m.n)||RT.some(o=>o.m&&o.n===m.n&&Math.hypot(o.x-m.x,o.z-m.z)<200))continue;RT.push({...m,m:1,l:0,n:m.n.replace(/ Municipal de Campo Formoso| Desembargador Adolfo Leitão Guerra| Pública Municipal Doutor Rômulo Galvão| Territorial de Campo Formoso/,'')})}
  for(const m of[{n:'Serra do Cruzeiro',x:1322,z:664,y:alt(1322,664)+18},{n:'Caixa-d\'água',x:196.4,z:-293,y:12}])RT.unshift({...m,m:1,f:1,l:0,s:1});
  RT.sort((a,b)=>(b.m||0)-(a.m||0)||(a.t||0)-(b.t||0)||b.tot-a.tot)}
 const pino=$('eu');

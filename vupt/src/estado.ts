@@ -3,6 +3,8 @@ import { useSyncExternalStore, useEffect, useState } from 'react';
 import { type Estado, type Membro, type Loja, relogio, Erro, pode, DIA } from './nucleo';
 import { exemplo, PONTOS } from './exemplo';
 const CH = 'vupt-demo-4';
+// bases de versões antigas da demonstração: o app não lê mais e elas só ocupam o espaço do aparelho
+try { ['vupt-demo', 'vupt-demo-1', 'vupt-demo-2', 'vupt-demo-3'].forEach(k => localStorage.removeItem(k)); } catch { /* sem armazenamento */ }
 let mem: Estado; const ouvintes = new Set<() => void>();
 const ler = (): Estado | null => { try { const t = localStorage.getItem(CH); return t ? JSON.parse(t) : null; } catch { return null; } };
 const gravar = () => { try { localStorage.setItem(CH, JSON.stringify(mem)); } catch { recado('Este aparelho está sem espaço. As últimas mudanças somem ao fechar.', true); } };

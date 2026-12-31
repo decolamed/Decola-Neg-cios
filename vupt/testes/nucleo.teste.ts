@@ -3,6 +3,9 @@ import * as N from '../src/nucleo';
 import { exemplo } from '../src/exemplo';
 import { qr } from '../src/qr';
 import * as Mapa from '../src/cidade/mapa';
+import { alt } from '../src/cidade/relevo';
+import { VAGOS, LUGARES } from '../src/cidade/lugares.js';
+import { mede, situacaoDe, tamanho, LIMITE } from '../src/armazenamento';
 const T0 = new Date(2026, 11, 28, 12, 0, 0).getTime(), M = N.MIN;
 let n = 0; const teste = (nome: string, f: () => void) => { try { f(); n++; } catch (e) { console.error('FALHOU:', nome); throw e; } };
 const base = () => { const s = exemplo(T0); s.faturas = []; s.pedidos = []; s.vendas = []; s.avisos = []; return s; };
@@ -61,5 +64,16 @@ teste('mapa real: rota só por ruas, casas fora da pista e lojas de exemplo na b
   const c = Mapa.casas([[x, z, 8.4]]); assert.ok(c.length / 4 > 5000); for (let i = 0; i < c.length; i += 40) assert.ok(Mapa.perto(c[i], c[i + 1])!.d > .9);
   assert.equal(Mapa.achaRua('R. Meireles, 40')?.n, 'Rua Meireles'); assert.ok(Mapa.procura('benjamin').length >= 1);
   const s = exemplo(T0); for (const l of s.lojas) { assert.ok(l.geo, l.id); const p = Mapa.paraXZ(l.geo!); assert.ok(Mapa.dentro(...p) && Mapa.perto(...p)!.d < 16, l.id); }
+});
+teste('serra: ruas da cidade planas, subida até o mirante e casas fora dos pontos conhecidos', () => {
+  for (const v of Mapa.VIAS) if (!v.s) for (const p of v.p) assert.equal(alt(...p), 0, v.n);
+  assert.ok(alt(1322, 664) > 170 && alt(1322, 664) < 230); const r = Mapa.rota(0, 0, 1322, 684), f = r[r.length - 1]; assert.ok(Math.hypot(f[0] - 1322, f[1] - 684) < 5); assert.ok(r.some(p => alt(...p) > 80));
+  const c = Mapa.casas([], 8, VAGOS as Mapa.Pt[][]); for (let i = 0; i < c.length; i += 4) { assert.ok(!VAGOS.some(p => Mapa.naArea(c[i], c[i + 1], p as Mapa.Pt[]))); assert.equal(alt(c[i], c[i + 1]), 0); }
+  for (const l of LUGARES) assert.ok(Mapa.dentro(l.x, l.z), l.n);
+});
+teste('armazenamento: mede a base, separa as fotos e avisa quando enche', () => {
+  const s = exemplo(T0), a = mede(s); assert.equal(a.total, JSON.stringify(s).length); assert.ok(Math.abs(a.tipos.reduce((x, t) => x + t.b, 0) - a.total) <= a.total * .02);
+  const antes = a.tipos.find(t => t.n === 'Fotos')?.b || 0, foto = 'data:image/jpeg;base64,' + 'A'.repeat(200000); (s.produtos[0] as any).foto = foto; const b = mede(s); assert.equal(b.tipos.find(t => t.n === 'Fotos')!.b - antes, foto.length); assert.equal(b.lojas[0].id, s.produtos[0].loja);
+  assert.deepEqual([situacaoDe(0), situacaoDe(LIMITE * .6), situacaoDe(LIMITE * .9)], ['folga', 'atencao', 'cheio']); assert.equal(tamanho(1572864), '1,5 MB');
 });
 console.log(n + ' testes passaram');

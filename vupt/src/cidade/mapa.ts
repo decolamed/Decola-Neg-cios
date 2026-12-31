@@ -1,7 +1,8 @@
 /** O mapa real de Campo Formoso em metros: ruas, busca do ponto mais perto, rota e onde cabem as casinhas. Sem tela e sem 3D. */
 import dados from './campo-formoso';
 export type Pt = [number, number];
-export interface Via { t: number; n: string; p: Pt[]; w: number }
+/** `s` marca a estrada que sobe a serra: ela acompanha o relevo e não tem casas. */
+export interface Via { t: number; n: string; p: Pt[]; w: number; s?: 1 }
 export interface Area { t: string; n: string; p: Pt[] }
 /** Tipos de via: 1 rodovia, 2 avenida, 3 principal, 4 rua, 5 calçadão, 6 acesso, 7 estrada de terra. `w` é metade da largura. */
 const LARG = [0, 5, 4.6, 4.2, 3.6, 2.6, 2.3, 2];
@@ -11,7 +12,10 @@ export const paraGeo = (x: number, z: number) => (LAT - z / KZ).toFixed(6) + ','
 export const VIAS: Via[] = [], AREAS: Area[] = [], LINHAS: Area[] = [], MARCOS: { t: string; n: string; x: number; z: number }[] = [];
 { const l = dados.split('\n'), nomes = l[0].slice(2).split(';');
   for (const r of l.slice(1)) { const [k, t, n, c] = r.split('|'), v = c.split(' ').map(Number), p: Pt[] = []; for (let i = 0; i < v.length; i += 2) p.push(i ? [p[p.length - 1][0] + v[i], p[p.length - 1][1] + v[i + 1]] : [v[0], v[1]]); const nome = n ? nomes[+n] : ''; if (k === 'R') VIAS.push({ t: +t, n: nome, p, w: LARG[+t] }); else if (k === 'L') MARCOS.push({ t, n: nome, x: p[0][0], z: p[0][1] }); else (k === 'T' || k === 'S' ? LINHAS : AREAS).push({ t: k, n: nome, p }); } }
-export const LIMITE = { x0: -1375, x1: 1320, z0: -2000, z1: 1610 };
+/* a subida da Serra do Cruzeiro: as estradas sem nome a leste da Avenida São José e o trecho final até o mirante */
+for (const v of VIAS) if (!v.n && v.p.some(p => p[0] > 1000 && p[1] > 300)) v.s = 1;
+VIAS.push({ t: 4, n: 'Subida da Serra do Cruzeiro', p: [[1285, 787], [1308, 764], [1326, 738], [1330, 706], [1322, 684]], w: 2.6, s: 1 });
+export const LIMITE = { x0: -1375, x1: 1420, z0: -2000, z1: 1610 };
 export const dentro = (x: number, z: number, folga = 0) => x > LIMITE.x0 - folga && x < LIMITE.x1 + folga && z > LIMITE.z0 - folga && z < LIMITE.z1 + folga;
 /* trechos, com índice por quadrados de 40 m */
 export interface Trecho { a: Pt; b: Pt; u: Pt; l: number; v: Via; i: number }
@@ -49,18 +53,18 @@ export function rota(x0: number, z0: number, x1: number, z1: number): Pt[] {
   let k = D[c] + q.f < D[e] + q.s.l - q.f ? c : e; if (D[k] === Infinity) return [[p.x, p.z], [q.x, q.z]]; const r: Pt[] = [[q.x, q.z]]; for (; k >= 0; k = A[k]) r.unshift(NOS[k]); r.unshift([p.x, p.z]); return r;
 }
 /** Casinhas dos dois lados das ruas do miolo urbano. Devolve x, z, giro e modelo de cada uma. `fora` são círculos já ocupados (lojas, igrejas). */
-export function casas(fora: [number, number, number][], modelos = 8): Float32Array {
+export function casas(fora: [number, number, number][], modelos = 8, vagos: Pt[][] = []): Float32Array {
   const o: number[] = [], P = 9.2, C = 12, oc = new Map<number, [number, number, number][]>(), chave = (x: number, z: number) => cel(Math.floor(x / C), Math.floor(z / C)), mete = (x: number, z: number, r: number) => { const k = chave(x, z), g = oc.get(k); if (g) g.push([x, z, r]); else oc.set(k, [[x, z, r]]); };
-  const grandes = fora.filter(f => f[2] > 6), cheias = AREAS.filter(a => a.t !== 'M').map(a => ({ p: a.p, x0: Math.min(...a.p.map(q => q[0])), x1: Math.max(...a.p.map(q => q[0])), z0: Math.min(...a.p.map(q => q[1])), z1: Math.max(...a.p.map(q => q[1])) }));
+  const grandes = fora.filter(f => f[2] > 6), cheias = [...AREAS.filter(a => a.t !== 'M').map(a => a.p), ...vagos].map(p => ({ p, x0: Math.min(...p.map(q => q[0])), x1: Math.max(...p.map(q => q[0])), z0: Math.min(...p.map(q => q[1])), z1: Math.max(...p.map(q => q[1])) }));
   const den = new Map<number, number>(), B = 110; for (const s of TRECHOS) if (s.v.t < 6) { const k = cel(Math.floor((s.a[0] + s.b[0]) / 2 / B), Math.floor((s.a[1] + s.b[1]) / 2 / B)); den.set(k, (den.get(k) || 0) + s.l); }
   const urb = (x: number, z: number) => { let t = 0; const i = Math.floor(x / B), j = Math.floor(z / B); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) t += den.get(cel(i + a, j + b)) || 0; return t > 620; };
   let sem = 7; const acaso = () => (sem = sem * 16807 % 2147483647) / 2147483647;
-  for (const s of TRECHOS) { if (s.v.t > 4 || !urb((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2)) continue; const n = Math.max(1, Math.round(s.l / P)), pas = s.l / n; if (s.l < 5) continue;
+  for (const s of TRECHOS) { if (s.v.t > 4 || s.v.s || !urb((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2)) continue; const n = Math.max(1, Math.round(s.l / P)), pas = s.l / n; if (s.l < 5) continue;
     for (const l of [-1, 1]) for (let i = 0; i < n; i++) { const f = (i + .5) * pas, nx = -s.u[1] * l, nz = s.u[0] * l, X = s.a[0] + s.u[0] * f + nx * (s.v.w + 1.9), Z = s.a[1] + s.u[1] * f + nz * (s.v.w + 1.9), x = X + nx * 4, z = Z + nz * 4; let ok = true;
       const ci = Math.floor(x / C), cj = Math.floor(z / C); for (let a = -1; a < 2 && ok; a++) for (let b = -1; b < 2 && ok; b++) for (const q of oc.get(cel(ci + a, cj + b)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + 4.15) { ok = false; break; }
       if (ok) for (const q of grandes) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + 5) { ok = false; break; }
       if (ok) for (const e of [[-4, 0], [4, 0], [-4, 8], [4, 8], [0, 4]]) { const w = perto(X + s.u[0] * e[0] + nx * e[1], Z + s.u[1] * e[0] + nz * e[1]); if (w && w.d < 1.1) { ok = false; break; } }
-      if (ok) for (const a of cheias) if (x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && naArea(x, z, a.p)) { ok = false; break; }
+      if (ok) for (const a of cheias) if (x > a.x0 - 6 && x < a.x1 + 6 && z > a.z0 - 6 && z < a.z1 + 6 && [[0, 4], [-3.6, .6], [3.6, .6], [-3.6, 8], [3.6, 8]].some(e => naArea(X + s.u[0] * e[0] + nx * e[1], Z + s.u[1] * e[0] + nz * e[1], a.p))) { ok = false; break; }
       if (!ok || acaso() < .035) continue; mete(x, z, 4.15); o.push(X, Z, Math.atan2(-nx, -nz), Math.floor(acaso() * modelos)); } }
   return new Float32Array(o);
 }
